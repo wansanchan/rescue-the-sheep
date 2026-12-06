@@ -5,6 +5,7 @@ profiles/
 build/
 native/
 node_modules/
+dist/
 .DS_Store
 .cocos-creator-cache/
 *.log
