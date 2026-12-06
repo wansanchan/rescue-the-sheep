@@ -86,66 +86,114 @@ class Canvas:
                 if inside:
                     self.set(xx, yy, color)
 
+    def fill_polygon(self, points, color):
+        if len(points) < 3:
+            return
+        ys = [point[1] for point in points]
+        y0, y1 = int(min(ys)), int(max(ys))
+        for y in range(y0, y1 + 1):
+            crossings = []
+            for index, start in enumerate(points):
+                end = points[(index + 1) % len(points)]
+                y_a, y_b = start[1], end[1]
+                if (y_a <= y < y_b) or (y_b <= y < y_a):
+                    if y_b != y_a:
+                        crossings.append(start[0] + (y - y_a) * (end[0] - start[0]) / (y_b - y_a))
+            crossings.sort()
+            for index in range(0, len(crossings) - 1, 2):
+                x0, x1 = int(crossings[index]), int(crossings[index + 1])
+                for x in range(x0, x1 + 1):
+                    self.set(x, y, color)
+
     def save(self, path: Path):
         write_png(path, self.size, self.size, lambda x, y: self.px[y][x])
 
 
-CREAM = (255, 244, 220, 255)
+CREAM = (255, 248, 236, 255)
+WOOL = (255, 252, 246, 255)
+WOOL_SHADOW = (236, 214, 186, 255)
 PINK = (255, 170, 190, 255)
+FACE = (255, 228, 204, 255)
 BROWN = (120, 78, 48, 255)
-INK = (70, 50, 40, 255)
-BLUSH = (255, 150, 160, 180)
-HOOF = (232, 176, 122, 255)
+INK = (74, 52, 38, 255)
+BLUSH = (255, 150, 160, 170)
+HOOF = (196, 132, 78, 255)
+ARROW = (255, 148, 48, 255)
+ARROW_EDGE = (214, 106, 36, 255)
+
+
+def _arrow(canvas: Canvas, direction: str, hx: float, hy: float) -> None:
+    """A chunky chevron in front of the nose so the facing stays readable when small."""
+    if direction == "R":
+        tip = (hx + 30, hy)
+        canvas.fill_polygon([(hx + 8, hy - 14), tip, (hx + 8, hy + 14)], ARROW_EDGE)
+        canvas.fill_polygon([(hx + 11, hy - 10), (hx + 24, hy), (hx + 11, hy + 10)], ARROW)
+    elif direction == "L":
+        tip = (hx - 30, hy)
+        canvas.fill_polygon([(hx - 8, hy - 14), tip, (hx - 8, hy + 14)], ARROW_EDGE)
+        canvas.fill_polygon([(hx - 11, hy - 10), (hx - 24, hy), (hx - 11, hy + 10)], ARROW)
+    elif direction == "U":
+        canvas.fill_polygon([(hx - 14, hy - 8), (hx, hy - 30), (hx + 14, hy - 8)], ARROW_EDGE)
+        canvas.fill_polygon([(hx - 10, hy - 11), (hx, hy - 24), (hx + 10, hy - 11)], ARROW)
+    else:
+        canvas.fill_polygon([(hx - 14, hy + 8), (hx, hy + 30), (hx + 14, hy + 8)], ARROW_EDGE)
+        canvas.fill_polygon([(hx - 10, hy + 11), (hx, hy + 24), (hx + 10, hy + 11)], ARROW)
 
 
 def sheep(direction: str, state: str) -> Canvas:
     canvas = Canvas(128)
-    body = (64, 78)
-    canvas.fill_circle(64, 74, 36, CREAM)
-    canvas.fill_circle(48, 70, 18, CREAM)
-    canvas.fill_circle(80, 70, 18, CREAM)
-    canvas.fill_circle(58, 90, 16, CREAM)
-    canvas.fill_circle(74, 92, 16, CREAM)
-    offsets = {"U": (64, 40), "D": (64, 100), "L": (34, 70), "R": (94, 70)}
-    hx, hy = offsets[direction]
-    canvas.fill_circle(hx, hy, 18, CREAM)
-    ear = 8
+    body = {"U": (64, 78), "D": (64, 58), "L": (74, 70), "R": (54, 70)}[direction]
+    bx, by = body
+    run = 6 if state == "run" else 0
+    canvas.fill_circle(bx, by + 8, 34, WOOL_SHADOW)
+    canvas.fill_circle(bx, by, 32, WOOL)
+    canvas.fill_circle(bx - 18, by - 6, 16, WOOL)
+    canvas.fill_circle(bx + 18, by - 4, 16, WOOL)
+    canvas.fill_circle(bx - 10, by + 14, 14, WOOL)
+    canvas.fill_circle(bx + 12, by + 14, 14, CREAM)
+    canvas.fill_circle(bx, by - 16, 14, WOOL)
+    # legs under the wool, trotting when running
+    leg = [(bx - 16, by + 24), (bx - 4, by + 26), (bx + 8, by + 24), (bx + 18, by + 26)]
+    for index, (lx, ly) in enumerate(leg):
+        shift = run if index % 2 == 0 else -run
+        canvas.fill_round_rect(lx + shift - 4, ly, 8, 16, 3, FACE)
+        canvas.fill_round_rect(lx + shift - 5, ly + 12, 10, 6, 2, HOOF)
+    heads = {"U": (64, 36), "D": (64, 96), "L": (30, 62), "R": (98, 62)}
+    hx, hy = heads[direction]
+    canvas.fill_circle(hx, hy, 18, BROWN)
+    canvas.fill_circle(hx, hy, 16, FACE)
     if direction == "U":
-        canvas.fill_circle(hx - 12, hy - 6, ear, PINK)
-        canvas.fill_circle(hx + 12, hy - 6, ear, PINK)
+        canvas.fill_circle(hx - 14, hy + 2, 7, PINK)
+        canvas.fill_circle(hx + 14, hy + 2, 7, PINK)
+        canvas.fill_circle(hx - 14, hy + 2, 4, (255, 214, 214, 255))
+        canvas.fill_circle(hx + 14, hy + 2, 4, (255, 214, 214, 255))
     elif direction == "D":
-        canvas.fill_circle(hx - 14, hy - 4, ear, PINK)
-        canvas.fill_circle(hx + 14, hy - 4, ear, PINK)
+        canvas.fill_circle(hx - 14, hy - 6, 7, PINK)
+        canvas.fill_circle(hx + 14, hy - 6, 7, PINK)
+        canvas.fill_circle(hx - 14, hy - 6, 4, (255, 214, 214, 255))
+        canvas.fill_circle(hx + 14, hy - 6, 4, (255, 214, 214, 255))
     elif direction == "L":
-        canvas.fill_circle(hx + 4, hy - 14, ear, PINK)
-        canvas.fill_circle(hx + 8, hy + 10, ear, PINK)
+        canvas.fill_circle(hx + 2, hy - 14, 7, PINK)
+        canvas.fill_circle(hx + 6, hy + 12, 6, PINK)
     else:
-        canvas.fill_circle(hx - 4, hy - 14, ear, PINK)
-        canvas.fill_circle(hx - 8, hy + 10, ear, PINK)
-    eye = INK if state != "happy" else (0, 0, 0, 0)
+        canvas.fill_circle(hx - 2, hy - 14, 7, PINK)
+        canvas.fill_circle(hx - 6, hy + 12, 6, PINK)
     if state == "happy":
-        canvas.fill_circle(hx - 6, hy - 1, 3, PINK)
-        canvas.fill_circle(hx + 6, hy - 1, 3, PINK)
+        canvas.fill_round_rect(hx - 8, hy - 2, 6, 3, 1, PINK)
+        canvas.fill_round_rect(hx + 2, hy - 2, 6, 3, 1, PINK)
         canvas.fill_circle(hx, hy + 6, 3, (255, 120, 130, 255))
     elif state == "blocked":
-        canvas.fill_round_rect(hx - 10, hy - 2, 8, 3, 1, INK)
-        canvas.fill_round_rect(hx + 2, hy - 2, 8, 3, 1, INK)
-        canvas.fill_circle(hx, hy + 7, 3, (180, 90, 80, 255))
+        canvas.fill_round_rect(hx - 9, hy - 3, 7, 3, 1, INK)
+        canvas.fill_round_rect(hx + 2, hy - 3, 7, 3, 1, INK)
+        canvas.fill_circle(hx, hy + 7, 2, (180, 90, 80, 255))
     else:
-        canvas.fill_circle(hx - 6, hy - 1, 2, eye)
-        canvas.fill_circle(hx + 6, hy - 1, 2, eye)
-        canvas.fill_circle(hx, hy + 6, 3, (255, 140, 150, 255))
-    if state == "run":
-        canvas.fill_circle(40, 108, 6, HOOF)
-        canvas.fill_circle(88, 108, 6, HOOF)
+        canvas.fill_circle(hx - 5, hy - 1, 2, INK)
+        canvas.fill_circle(hx + 5, hy - 1, 2, INK)
+        canvas.fill_circle(hx, hy + 6, 2, (255, 130, 140, 255))
     if state != "blocked":
-        canvas.fill_circle(hx - 12, hy + 4, 4, BLUSH)
-        canvas.fill_circle(hx + 12, hy + 4, 4, BLUSH)
-    # facing nub so the four directions stay distinct even at a glance
-    nub = {"U": (64, 22), "D": (64, 118), "L": (16, 70), "R": (112, 70)}
-    nx, ny = nub[direction]
-    canvas.fill_circle(nx, ny, 7, (255, 196, 84, 255))
-    canvas.fill_circle(*body, 0, (0, 0, 0, 0))
+        canvas.fill_circle(hx - 11, hy + 3, 3, BLUSH)
+        canvas.fill_circle(hx + 11, hy + 3, 3, BLUSH)
+    _arrow(canvas, direction, hx, hy)
     return canvas
 
 
@@ -530,6 +578,59 @@ def write_scene() -> None:
     print("scene", compressed)
 
 
+def note_env(t: float, start: float, dur: float) -> float:
+    local = t - start
+    if local < 0 or local > dur:
+        return 0.0
+    attack, release = 0.03, min(0.12, dur * 0.45)
+    if local < attack:
+        return local / attack
+    if local > dur - release:
+        return max(0.0, (dur - local) / release)
+    return 1.0
+
+
+def tone(t: float, freq: float) -> float:
+    return (
+        math.sin(2 * math.pi * freq * t)
+        + 0.35 * math.sin(2 * math.pi * freq * 2 * t)
+        + 0.12 * math.sin(2 * math.pi * freq * 3 * t)
+    )
+
+
+def pasture_bgm(t: float) -> float:
+    """Original 12s pastoral loop: pentatonic flute over a soft drone. Not a commercial tune."""
+    beat = 0.5
+    melody = [
+        (0, 659.25, 1), (1, 783.99, 1), (2, 880.00, 1), (3, 783.99, 1),
+        (4, 659.25, 1), (5, 587.33, 1), (6, 523.25, 2),
+        (8, 659.25, 1), (9, 783.99, 1), (10, 1046.50, 1), (11, 880.00, 1),
+        (12, 783.99, 1), (13, 659.25, 1), (14, 587.33, 2),
+        (16, 587.33, 1), (17, 659.25, 1), (18, 783.99, 1), (19, 880.00, 1),
+        (20, 783.99, 2), (22, 659.25, 1), (23, 523.25, 1),
+    ]
+    voice = 0.0
+    for start, freq, length in melody:
+        voice += 0.22 * tone(t, freq) * note_env(t, start * beat, length * beat)
+    drones = [(0, 8, 196.00, 261.63), (8, 8, 174.61, 220.00), (16, 8, 196.00, 246.94)]
+    bed = 0.0
+    for start, length, root, fifth in drones:
+        gate = note_env(t, start * beat, length * beat)
+        bed += 0.08 * math.sin(2 * math.pi * root * t) * gate
+        bed += 0.05 * math.sin(2 * math.pi * fifth * t) * gate
+    return voice + bed
+
+
+def hoof_trot(t: float) -> float:
+    value = 0.0
+    for click in (0.02, 0.12, 0.22):
+        delta = t - click
+        if 0 <= delta < 0.06:
+            value += math.exp(-delta * 70) * math.sin(2 * math.pi * 160 * delta) * 0.7
+            value += math.exp(-delta * 140) * math.sin(2 * math.pi * 720 * delta) * 0.35
+    return value
+
+
 def main() -> None:
     textures = ASSETS / "resources" / "textures"
     for direction in "UDLR":
@@ -551,11 +652,7 @@ def main() -> None:
         image_meta(path, uid(f"tex:{name}"), size, border)
 
     audio = ASSETS / "resources" / "audio"
-    notes = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33]
-    def bgm(t):
-        step = notes[int(t * 2) % len(notes)]
-        return 0.18 * math.sin(2 * math.pi * step * t) + 0.05 * math.sin(2 * math.pi * step * 0.5 * t)
-    write_wav(audio / "bgm.wav", 6.0, bgm)
+    write_wav(audio / "bgm.wav", 12.0, pasture_bgm)
     write_wav(audio / "baa.wav", 0.28, lambda t: 0.45 * math.sin(2 * math.pi * (540 - 180 * t) * t))
     write_wav(audio / "baa-soft.wav", 0.18, lambda t: 0.22 * math.sin(2 * math.pi * (420 - 80 * t) * t))
     write_wav(audio / "whoosh.wav", 0.22, lambda t: 0.3 * math.sin(2 * math.pi * (180 + 900 * t) * t) * (1 - t))
@@ -564,6 +661,7 @@ def main() -> None:
         return 0.35 * math.sin(2 * math.pi * chord * t)
     write_wav(audio / "success.wav", 0.7, success)
     write_wav(audio / "tap.wav", 0.06, lambda t: 0.4 * math.sin(2 * math.pi * 880 * t))
+    write_wav(audio / "trot.wav", 0.36, hoof_trot)
     for path in audio.glob("*.wav"):
         audio_meta(path)
 
@@ -580,7 +678,8 @@ def main() -> None:
             dirs.add(path)
     for path in sorted(dirs):
         directory_meta(path)
-    write_scene()
+    if Path("/tmp/cocos-ref/Main.scene").exists():
+        write_scene()
 
 
 if __name__ == "__main__":

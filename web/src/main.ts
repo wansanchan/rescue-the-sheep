@@ -1,5 +1,12 @@
 import levels from "../../assets/resources/levels/levels.json";
-import { COPY, levelTitle, rotateLabel } from "../../assets/scripts/core/copy";
+import baaUrl from "../../assets/resources/audio/baa.wav";
+import baaSoftUrl from "../../assets/resources/audio/baa-soft.wav";
+import bgmUrl from "../../assets/resources/audio/bgm.wav";
+import successUrl from "../../assets/resources/audio/success.wav";
+import tapUrl from "../../assets/resources/audio/tap.wav";
+import trotUrl from "../../assets/resources/audio/trot.wav";
+import whooshUrl from "../../assets/resources/audio/whoosh.wav";
+import { COPY, HEALTH_LINES, levelTitle, rotateLabel } from "../../assets/scripts/core/copy";
 import { obstacleKind, parseLevelPack } from "../../assets/scripts/core/level";
 import { layoutPlay, type Rect } from "../../assets/scripts/core/layout";
 import { Progress, type KeyValueStore, type ResumeState } from "../../assets/scripts/core/progress";
@@ -11,12 +18,22 @@ const pack = parseLevelPack(levels);
 const progress = new Progress(browserStore());
 let audio: PastureAudio;
 
-type Screen = "title" | "select" | "play" | "settings";
+const textureUrl: Record<string, string> = Object.fromEntries(
+  Object.entries(
+    import.meta.glob("../../assets/resources/textures/*.png", {
+      eager: true,
+      import: "default",
+      query: "?url",
+    }),
+  ).map(([path, url]) => [path.split("/").pop()?.replace(/\.png$/, "") ?? path, url as string]),
+);
+
+type Screen = "advice" | "title" | "select" | "play" | "settings";
 
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("missing #app");
 
-let screen: Screen = "title";
+let screen: Screen = "advice";
 let session: Session | null = null;
 let level: LevelDef | null = null;
 let sawLeave = false;
@@ -32,17 +49,40 @@ window.addEventListener("resize", () => {
 
 function render(): void {
   app.replaceChildren();
-  if (screen === "title") drawTitle();
+  if (screen === "advice") drawAdvice();
+  else if (screen === "title") drawTitle();
   else if (screen === "select") drawSelect();
   else if (screen === "settings") drawSettings();
   else drawPlay();
   audio.sync(progress.load());
 }
 
+function drawAdvice(): void {
+  const page = document.createElement("div");
+  page.className = "advice";
+  page.append(ageBadge(COPY.ageMark), heading(COPY.healthTitle));
+  for (const line of HEALTH_LINES) {
+    const row = document.createElement("p");
+    row.textContent = line;
+    page.append(row);
+  }
+  const note = document.createElement("div");
+  note.className = "age-pill";
+  note.textContent = COPY.ageSelf;
+  page.append(note, action(COPY.enter, "primary", () => {
+    screen = "title";
+    render();
+  }));
+  app.append(page);
+}
+
 function drawTitle(): void {
   const data = progress.load();
   const page = column();
-  page.append(hero(), heading(COPY.title));
+  const badge = document.createElement("div");
+  badge.className = "age-pill";
+  badge.textContent = COPY.ageSelf;
+  page.append(hero(), heading(COPY.title), badge);
   const stack = document.createElement("div");
   stack.className = "stack";
   stack.append(action(COPY.start, "primary", () => openSelect()));
@@ -81,9 +121,9 @@ function drawSelect(): void {
   const page = document.createElement("div");
   page.className = "select-screen";
   const row = document.createElement("div");
-  row.className = "back-row";
-  row.append(action(COPY.back, "", () => { screen = "title"; render(); }));
-  page.append(heading(COPY.title), row);
+  row.className = "select-head";
+  const back = action(COPY.back, "back", () => { screen = "title"; render(); });
+  row.append(back, heading(COPY.title));
   const grid = document.createElement("div");
   grid.className = "grid";
   for (const item of pack.levels) {
@@ -101,7 +141,7 @@ function drawSelect(): void {
     }
     grid.append(button);
   }
-  page.append(grid);
+  page.append(row, grid);
   app.append(page);
 }
 
@@ -130,8 +170,10 @@ function drawPlay(): void {
   const faces = document.createElement("div");
   faces.className = "pen-row";
   for (const id of session.pen.slice(-8)) {
-    const face = document.createElement("div");
+    const face = document.createElement("img");
     face.className = "face";
+    face.alt = "";
+    face.src = textureUrl.sheep_happy_D ?? "";
     face.title = id;
     faces.append(face);
   }
@@ -197,6 +239,15 @@ function drawPlay(): void {
     const node = sheepButton(current, cell, true);
     node.classList.add("leaving");
     board.append(node);
+    const box = cellBox(current.c, current.r, cell, 8);
+    for (let puffIndex = 0; puffIndex < 6; puffIndex += 1) {
+      const puff = document.createElement("span");
+      puff.className = `dust dir-${current.dir}`;
+      puff.style.left = `${box.x + box.w / 2 - 8 + (puffIndex % 2 === 0 ? -6 : 8)}px`;
+      puff.style.top = `${box.y + box.h / 2 + (puffIndex % 3) * 4}px`;
+      puff.style.animationDelay = `${puffIndex * 40}ms`;
+      board.append(puff);
+    }
     requestAnimationFrame(() => node.classList.add("go"));
     const finish = () => {
       if (!leaving || leaving.id !== current.id) return;
@@ -282,13 +333,13 @@ function sheepButton(sheep: Sheep, cell: number, ghost: boolean): HTMLButtonElem
   button.className = `sheep dir-${sheep.dir}`;
   if (!ghost && session?.selectedId === sheep.id) button.classList.add("selected");
   if (!ghost && shaking === sheep.id) button.classList.add("shake");
-  const arrow = document.createElement("span");
-  arrow.className = "arrow";
-  arrow.textContent = arrowFor(sheep.dir);
-  button.append(arrow);
-  button.setAttribute("aria-label", `${sheep.id} ${arrow.textContent}`);
+  const state = ghost ? "run" : shaking === sheep.id ? "blocked" : "idle";
+  const picture = document.createElement("img");
+  picture.alt = "";
+  picture.src = textureUrl[`sheep_${state}_${sheep.dir}`] ?? textureUrl[`sheep_idle_${sheep.dir}`] ?? "";
+  button.append(picture);
+  button.setAttribute("aria-label", `${sheep.id} ${arrowFor(sheep.dir)}`);
   const box = cellBox(sheep.c, sheep.r, cell, 8);
-  button.style.fontSize = `${Math.max(22, Math.round(box.w * 0.46))}px`;
   place(button, box);
   if (!ghost) {
     button.addEventListener("click", () => onTap(sheep.id));
@@ -344,6 +395,7 @@ function onTap(id: string): void {
   sawLeave = true;
   shaking = null;
   audio.baa(false);
+  audio.trot();
   session.setBusy(true);
   leaving = { id, dir: result.sheep.dir };
   persist();
@@ -507,8 +559,17 @@ function heading(text: string): HTMLElement {
 function hero(): HTMLElement {
   const node = document.createElement("div");
   node.className = "hero";
-  node.textContent = "→";
-  node.setAttribute("aria-hidden", "true");
+  const picture = document.createElement("img");
+  picture.alt = "";
+  picture.src = textureUrl.sheep_happy_D ?? textureUrl.sheep_idle_D ?? "";
+  node.append(picture);
+  return node;
+}
+
+function ageBadge(text: string): HTMLElement {
+  const node = document.createElement("div");
+  node.className = "age-badge";
+  node.textContent = text;
   return node;
 }
 
@@ -549,71 +610,53 @@ function browserStore(): KeyValueStore {
 }
 
 class PastureAudio {
-  private context: AudioContext | null = null;
-  private bgmTimer = 0;
+  private readonly bgm = new Audio(bgmUrl);
   private unlocked = false;
-  private musicWanted = false;
+
+  constructor() {
+    this.bgm.loop = true;
+    this.bgm.volume = 0.35;
+  }
 
   unlock(): void {
     this.unlocked = true;
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    if (!this.context) this.context = new Ctx();
-    void this.context.resume();
+    this.sync(progress.load());
   }
 
   sync(data: { musicOn: boolean }): void {
-    if (this.musicWanted === data.musicOn && (data.musicOn ? this.bgmTimer !== 0 : true)) return;
-    this.musicWanted = data.musicOn;
-    window.clearInterval(this.bgmTimer);
-    this.bgmTimer = 0;
-    if (!this.unlocked || !data.musicOn || !this.context) return;
-    const notes = [523, 587, 659, 784, 659, 587];
-    let step = 0;
-    const play = () => {
-      if (!progress.load().musicOn) return;
-      this.tone(notes[step % notes.length] ?? 523, 0.18, 0.04);
-      step += 1;
-    };
-    play();
-    this.bgmTimer = window.setInterval(play, 700);
+    this.bgm.volume = data.musicOn ? 0.35 : 0;
+    if (!this.unlocked || !data.musicOn) {
+      this.bgm.pause();
+      return;
+    }
+    void this.bgm.play().catch(() => undefined);
   }
 
   tap(): void {
-    if (!progress.load().sfxOn) return;
-    this.tone(880, 0.05, 0.05);
+    this.play(tapUrl, 0.45);
   }
 
   baa(soft: boolean): void {
-    if (!progress.load().sfxOn) return;
-    this.tone(soft ? 420 : 540, soft ? 0.12 : 0.2, soft ? 0.04 : 0.08);
+    this.play(soft ? baaSoftUrl : baaUrl, soft ? 0.35 : 0.6);
   }
 
   whoosh(): void {
-    if (!progress.load().sfxOn) return;
-    this.tone(240, 0.12, 0.05);
+    this.play(whooshUrl, 0.45);
+  }
+
+  trot(): void {
+    this.play(trotUrl, 0.7);
   }
 
   success(): void {
-    if (!progress.load().sfxOn) return;
-    [523, 659, 784].forEach((freq, index) => {
-      window.setTimeout(() => this.tone(freq, 0.16, 0.07), index * 120);
-    });
+    this.play(successUrl, 0.7);
   }
 
-  private tone(freq: number, duration: number, gainValue: number): void {
-    if (!this.context) return;
-    const osc = this.context.createOscillator();
-    const gain = this.context.createGain();
-    osc.frequency.value = freq;
-    osc.type = "sine";
-    gain.gain.value = gainValue;
-    osc.connect(gain);
-    gain.connect(this.context.destination);
-    const now = this.context.currentTime;
-    osc.start(now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    osc.stop(now + duration);
+  private play(url: string, volume: number): void {
+    if (!progress.load().sfxOn) return;
+    const clip = new Audio(url);
+    clip.volume = volume;
+    void clip.play().catch(() => undefined);
   }
 }
 

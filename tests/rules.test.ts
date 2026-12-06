@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { COPY } from "../assets/scripts/core/copy.ts";
+import { COPY, HEALTH_LINES } from "../assets/scripts/core/copy.ts";
 import { clockwise, canLeave, firstBlocker, isStuck, isWin, showRotateButton, suggestRotate } from "../assets/scripts/core/rules.ts";
 import { Session } from "../assets/scripts/core/session.ts";
 import type { LevelDef, Obstacle, Sheep } from "../assets/scripts/core/types.ts";
@@ -181,5 +181,16 @@ describe("locked copy", () => {
     assert.equal(COPY.rotateTutorial, "转个方向，路就通了");
     assert.equal(COPY.win, "小羊都回家啦");
     assert.equal(COPY.stuck, "好像走不通了");
+  });
+
+  it("shows the official health notice and a self-declared 8+ mark", () => {
+    assert.equal(COPY.healthTitle, "《健康游戏忠告》");
+    assert.equal(COPY.ageSelf, "自评 8+");
+    assert.deepEqual([...HEALTH_LINES], [
+      "抵制不良游戏，拒绝盗版游戏。",
+      "注意自我保护，谨防受骗上当。",
+      "适度游戏益脑，沉迷游戏伤身。",
+      "合理安排时间，享受健康生活。",
+    ]);
   });
 });

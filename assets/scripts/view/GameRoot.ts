@@ -9,12 +9,15 @@ import {
   ResolutionPolicy,
   Sprite,
   SpriteFrame,
+  UIOpacity,
   UITransform,
+  Vec3,
   resources,
+  tween,
   view,
 } from "cc";
 import { TrafficMainAds, parseAdConfig, type AdUnitConfig, type GrassNotice, type ScreenMetrics } from "../core/ads";
-import { COPY, levelTitle, rotateLabel } from "../core/copy";
+import { COPY, HEALTH_LINES, levelTitle, rotateLabel } from "../core/copy";
 import { DELTA } from "../core/types";
 import { obstacleKind, parseLevelPack } from "../core/level";
 import { DESIGN_H, DESIGN_W, layoutPlay, rectCenter, type PlayLayout } from "../core/layout";
@@ -27,7 +30,7 @@ import { PALETTE, addLabel, addSprite, clear, onTap, paintRound, place, shake, t
 
 const { ccclass } = _decorator;
 
-type Screen = "title" | "select" | "play";
+type Screen = "advice" | "title" | "select" | "play";
 
 @ccclass("GameRoot")
 export class GameRoot extends Component {
@@ -79,7 +82,7 @@ export class GameRoot extends Component {
       onGrass: (notice) => this.onGrass(notice),
     });
     this.applyAudio();
-    this.showTitle();
+    this.showAdvice();
   }
 
   private loadJson(): Promise<void> {
@@ -144,6 +147,31 @@ export class GameRoot extends Component {
     return size;
   }
 
+  private showAdvice(): void {
+    this.leavePlay();
+    this.screen = "advice";
+    this.settingsOpen = false;
+    const { w, h } = this.fitRoot();
+    clear(this.root);
+    const bg = uiNode("sky", this.root, w, h);
+    paintRound(bg, PALETTE.sky, 0);
+    const badge = uiNode("age", this.root, 96, 96);
+    place(badge, 0, h * 0.28);
+    paintRound(badge, PALETTE.orange, 48);
+    addLabel(badge, COPY.ageMark, 40, PALETTE.white, 90, 90);
+    const title = addLabel(this.root, COPY.healthTitle, 36, PALETTE.ink, w - 64, 64);
+    place(title.node, 0, h * 0.16);
+    HEALTH_LINES.forEach((line, index) => {
+      const label = addLabel(this.root, line, 26, PALETTE.ink, w - 48, 40);
+      place(label.node, 0, h * 0.06 - index * Math.min(48, h * 0.05));
+    });
+    const note = uiNode("age-note", this.root, 180, 44);
+    place(note, 0, -h * 0.18);
+    paintRound(note, PALETTE.orange, 22);
+    addLabel(note, COPY.ageSelf, 22, PALETTE.white, 168, 40);
+    this.button(this.root, COPY.enter, 0, -h * 0.3, 280, 72, PALETTE.orange, () => this.showTitle());
+  }
+
   private showTitle(): void {
     this.leavePlay();
     this.screen = "title";
@@ -152,19 +180,37 @@ export class GameRoot extends Component {
     clear(this.root);
     const bg = uiNode("sky", this.root, w, h);
     paintRound(bg, PALETTE.sky, 0);
+    const data = this.progress.load();
+    const actions: Array<{ text: string; color: Color; run: () => void }> = [
+      { text: COPY.start, color: PALETTE.orange, run: () => this.showSelect() },
+    ];
+    if (data.resume || data.unlockedLevel > 1 || data.clearCount > 0) {
+      actions.push({ text: COPY.continue, color: PALETTE.blue, run: () => this.continueGame() });
+    }
+    actions.push({ text: COPY.settings, color: PALETTE.cream, run: () => this.toggleSettings() });
+    const heroSize = Math.min(200, h * 0.22);
+    const gap = 16;
+    const btnH = 68;
+    const block = heroSize + 72 + 44 + actions.length * btnH + gap * (2 + actions.length);
+    let cursor = block / 2;
     const hero = this.frames.get("sheep_happy_D") ?? this.frames.get("sheep_idle_D");
     if (hero) {
-      const picture = addSprite(this.root, hero, 180, 180);
-      place(picture, 0, 180);
+      const picture = addSprite(this.root, hero, heroSize, heroSize);
+      place(picture, 0, cursor - heroSize / 2);
     }
-    const title = addLabel(this.root, COPY.title, 64, PALETTE.ink, w - 80, 90);
-    place(title.node, 0, 40);
-    this.button(this.root, COPY.start, 0, -80, 280, 76, PALETTE.orange, () => this.showSelect());
-    const data = this.progress.load();
-    if (data.resume || data.unlockedLevel > 1 || data.clearCount > 0) {
-      this.button(this.root, COPY.continue, 0, -180, 280, 76, PALETTE.blue, () => this.continueGame());
+    cursor -= heroSize + gap;
+    const title = addLabel(this.root, COPY.title, 56, PALETTE.ink, w - 80, 72);
+    place(title.node, 0, cursor - 36);
+    cursor -= 72 + gap;
+    const pill = uiNode("age-pill", this.root, 168, 44);
+    place(pill, 0, cursor - 22);
+    paintRound(pill, PALETTE.orange, 22);
+    addLabel(pill, COPY.ageSelf, 22, PALETTE.white, 156, 40);
+    cursor -= 44 + gap;
+    for (const action of actions) {
+      this.button(this.root, action.text, 0, cursor - btnH / 2, Math.min(300, w - 80), btnH, action.color, action.run);
+      cursor -= btnH + gap;
     }
-    this.button(this.root, COPY.settings, 0, -280, 280, 68, PALETTE.cream, () => this.toggleSettings());
     this.applyAudio();
   }
 
@@ -229,17 +275,20 @@ export class GameRoot extends Component {
     const gap = 12;
     const rows = Math.ceil(this.pack.levels.length / cols);
     const cell = Math.max(
-      64,
+      56,
       Math.min(
         120,
-        Math.floor((w - 40 - gap * (cols - 1)) / cols),
-        Math.floor((h - 180 - gap * (rows - 1)) / rows),
+        Math.floor((w - 48 - gap * (cols - 1)) / cols),
+        Math.floor((h - 160 - gap * (rows - 1)) / rows),
       ),
     );
     const gridW = cols * cell + (cols - 1) * gap;
     const gridH = rows * cell + (rows - 1) * gap;
     const originX = -gridW / 2 + cell / 2;
-    const originY = h / 2 - 120 - cell / 2;
+    const top = h / 2 - 96;
+    const bottom = -h / 2 + 24;
+    const mid = (top + bottom) / 2;
+    const originY = mid + gridH / 2 - cell / 2;
     this.pack.levels.forEach((level, index) => {
       const col = index % cols;
       const row = Math.floor(index / cols);
@@ -255,7 +304,6 @@ export class GameRoot extends Component {
         });
       }
     });
-    void gridH;
   }
 
   private playLevel(id: number, resume?: ResumeState): void {
@@ -506,6 +554,8 @@ export class GameRoot extends Component {
         const run = this.frames.get(`sheep_run_${result.sheep.dir}`);
         const sprite = node.getComponent(Sprite);
         if (run && sprite) sprite.spriteFrame = run;
+        this.kickDust(node, result.sheep.dir);
+        this.sfxOne("trot", 0.7);
         const step = DELTA[result.sheep.dir];
         const distance = 520;
         await tweenTo(node, node.position.x + step.dc * distance, node.position.y - step.dr * distance, 0.34);
@@ -515,6 +565,34 @@ export class GameRoot extends Component {
       this.persist();
       if (session.isWin()) this.showWin();
       else this.renderPlay();
+    }
+  }
+
+  private kickDust(node: Node, dir: Sheep["dir"]): void {
+    const parent = node.parent;
+    if (!parent) return;
+    const step = DELTA[dir];
+    for (let index = 0; index < 6; index += 1) {
+      const puff = uiNode("dust", parent, 18, 12);
+      const side = index % 2 === 0 ? 8 : -8;
+      place(
+        puff,
+        node.position.x - step.dc * (6 + index * 8) + (step.dr !== 0 ? side : 0),
+        node.position.y + step.dr * (6 + index * 8) + (step.dc !== 0 ? side : 0),
+      );
+      paintRound(puff, new Color(206, 164, 108, 220), 6);
+      const opacity = puff.addComponent(UIOpacity);
+      opacity.opacity = 200;
+      tween(opacity)
+        .delay(index * 0.03)
+        .to(0.28, { opacity: 0 })
+        .call(() => puff.destroy())
+        .start();
+      tween(puff)
+        .to(0.32, {
+          position: new Vec3(puff.position.x - step.dc * 28, puff.position.y + step.dr * 28 + 12, 0),
+        })
+        .start();
     }
   }
 

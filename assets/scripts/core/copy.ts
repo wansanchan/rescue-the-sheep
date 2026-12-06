@@ -24,7 +24,19 @@ export const COPY = {
   allClear: "小羊都回家啦",
   on: "开",
   off: "关",
+  healthTitle: "《健康游戏忠告》",
+  enter: "点击进入",
+  ageMark: "8+",
+  ageSelf: "自评 8+",
 } as const;
+
+/** Official four-line health notice. Keep the wording exact. */
+export const HEALTH_LINES = [
+  "抵制不良游戏，拒绝盗版游戏。",
+  "注意自我保护，谨防受骗上当。",
+  "适度游戏益脑，沉迷游戏伤身。",
+  "合理安排时间，享受健康生活。",
+] as const;
 
 export function rotateLabel(left: number): string {
   return `转向 ×${left}`;
