@@ -1,0 +1,1379 @@
+{
+  "source": "《解救小羊》设计文档 2026-12-06 拍板修订",
+  "sourceUrl": "https://cursor.com/canvas/store-f5d76738-6997-4072-8a9d-f63b5f79269d/ae1139ad-f7b1-44ef-aadc-0811c3247e91",
+  "caps": {
+    "maxWidth": 9,
+    "maxHeight": 9,
+    "maxSheep": 30
+  },
+  "coord": "row 0 is top, col 0 is left",
+  "dir": "U/D/L/R; clockwise rotate U→R→D→L→U",
+  "levels": [
+    {
+      "id": 1,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 1,
+          "dir": "D"
+        },
+        {
+          "id": "s3",
+          "r": 2,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": true,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(0,1)↓ → 走(0,0)→；走(2,2)← 随时。教学：三朝向。"
+    },
+    {
+      "id": 2,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 2,
+          "dir": "L"
+        },
+        {
+          "id": "s2",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 2,
+          "dir": "D"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(1,2)↓ → 走(1,0)→；走(0,2)← 随时。"
+    },
+    {
+      "id": 3,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 2,
+          "dir": "U"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(1,2)↑ → 走(1,0)→ → 走(0,0)↓。"
+    },
+    {
+      "id": 4,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s2",
+          "r": 1,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(1,0)↓ → 走(1,2)←；走(0,1)→ 随时。"
+    },
+    {
+      "id": 5,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 2,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 1,
+          "dir": "R"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(0,0)↓ → 走(0,2)←；走(1,1)→ 随时。"
+    },
+    {
+      "id": 6,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 0,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(2,2)← → 走(0,2)↓ → 走(0,1)→ → 走(0,0)→。",
+      "note": "须先走(2,2)，否则顶行链被挡。"
+    },
+    {
+      "id": 7,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 2,
+          "dir": "U"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 1,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(1,0)→ → 走(0,0)↓；(0,2)↑ 与 (2,1)← 随时。"
+    },
+    {
+      "id": 8,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 2,
+          "dir": "U"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 1,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(1,2)↑ → 走(1,0)→ → 走(0,0)↓；(2,1)← 随时。"
+    },
+    {
+      "id": 9,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 0,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 0,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(0,2)↓ → 走(0,1)→ → 走(0,0)→；另链 走(2,0)← → 走(1,0)↓。"
+    },
+    {
+      "id": 10,
+      "width": 3,
+      "height": 3,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 1,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(1,2)↓ → 走(1,0)→ → 走(0,0)↓；(0,1)→ 与 (2,1)← 随时。"
+    },
+    {
+      "id": 11,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 3,
+          "dir": "D"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 1,
+          "dir": "U"
+        },
+        {
+          "id": "s4",
+          "r": 3,
+          "c": 3,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(3,3)← → 走(0,3)↓ → 走(0,0)→ → 走(1,1)↑。4×4 入门，仍无转向。"
+    },
+    {
+      "id": 12,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 3,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 2,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 3,
+          "c": 3,
+          "dir": "U"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(2,0)→ → 走(0,0)↓ → 走(0,3)← → 走(3,3)↑。四链。"
+    },
+    {
+      "id": 13,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 3,
+          "dir": "L"
+        },
+        {
+          "id": "s2",
+          "r": 1,
+          "c": 1,
+          "dir": "D"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 2,
+          "c": 1
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": true,
+      "maxRotates": 1,
+      "peel": "走(0,3)← → 转(1,1)↓→← → 走(1,1)←。教学：转个方向，路就通了。",
+      "note": "转向教学关：必须用 1 次转向；石头挡在 (2,1)。"
+    },
+    {
+      "id": 14,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 3,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 3,
+          "dir": "U"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 1,
+          "c": 2
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 1,
+      "peel": "走(0,0)↓ → 走(0,3)← → 走(2,3)↑ → 转(1,1)→→↓ → 走(1,1)↓。"
+    },
+    {
+      "id": 15,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 3,
+          "dir": "L"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s6",
+          "r": 2,
+          "c": 3,
+          "dir": "U"
+        },
+        {
+          "id": "s7",
+          "r": 3,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(0,1)→ → 走(3,2)← → 走(1,2)↓ → 走(1,3)← → 走(2,3)↑ → 走(2,0)→ → 走(0,0)↓。无转向密度关。",
+      "note": "7 只羊。"
+    },
+    {
+      "id": 16,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 3,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 3,
+          "dir": "U"
+        },
+        {
+          "id": "s5",
+          "r": 3,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 1,
+          "c": 2
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 2,
+      "peel": "走(3,2)← → 走(0,0)↓ → 走(0,3)← → 走(2,3)↑ → 转(1,1)→→↓ → 走(1,1)↓。配额 2，本解用 1。"
+    },
+    {
+      "id": 17,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 0,
+          "c": 3,
+          "dir": "D"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 2,
+          "dir": "U"
+        },
+        {
+          "id": "s5",
+          "r": 3,
+          "c": 1,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(2,2)↑ → 走(3,1)← → 走(0,3)↓ → 走(0,1)→ → 走(0,0)→。间歇：纯离场。"
+    },
+    {
+      "id": 18,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s3",
+          "r": 0,
+          "c": 3,
+          "dir": "L"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 1,
+          "dir": "U"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s6",
+          "r": 3,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 1,
+          "c": 3
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 2,
+      "peel": "走(2,0)↓ → 走(3,2)← → 走(0,2)↓ → 走(1,1)↑ → 转(0,0)→→↓ → 走(0,0)↓ → 走(0,3)←。",
+      "note": "对射靠转向化解；石头在 (1,3)。"
+    },
+    {
+      "id": 19,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 3,
+          "dir": "U"
+        },
+        {
+          "id": "s6",
+          "r": 3,
+          "c": 1,
+          "dir": "L"
+        },
+        {
+          "id": "s7",
+          "r": 3,
+          "c": 3,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(0,1)→ → 走(1,2)↓ → 走(1,0)→ → 走(2,3)↑ → 走(0,0)↓ → 走(3,1)← → 走(3,3)←。"
+    },
+    {
+      "id": 20,
+      "width": 4,
+      "height": 4,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 1,
+          "c": 1,
+          "dir": "U"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 3,
+          "dir": "L"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s6",
+          "r": 3,
+          "c": 1,
+          "dir": "L"
+        },
+        {
+          "id": "s7",
+          "r": 3,
+          "c": 3,
+          "dir": "U"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 1,
+          "c": 2
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 1,
+      "peel": "走(3,1)← → 走(2,2)↓ → 走(2,0)→ → 走(0,0)↓ → 走(1,1)↑ → 转(1,3)←→↑ → 走(1,3)↑ → 走(3,3)↑。"
+    },
+    {
+      "id": 21,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 4,
+          "dir": "D"
+        },
+        {
+          "id": "s3",
+          "r": 2,
+          "c": 2,
+          "dir": "U"
+        },
+        {
+          "id": "s4",
+          "r": 4,
+          "c": 4,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(4,4)← → 走(0,4)↓ → 走(0,0)→ → 走(2,2)↑。5×5 入门。"
+    },
+    {
+      "id": 22,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 4,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 2,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 3,
+          "c": 4,
+          "dir": "U"
+        },
+        {
+          "id": "s5",
+          "r": 4,
+          "c": 3,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 0,
+      "peel": "走(4,3)← → 走(2,0)→ → 走(0,0)↓ → 走(0,4)← → 走(3,4)↑。"
+    },
+    {
+      "id": 23,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 4,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 3,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s5",
+          "r": 3,
+          "c": 4,
+          "dir": "U"
+        },
+        {
+          "id": "s6",
+          "r": 4,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 2,
+          "c": 2
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 1,
+      "peel": "走(4,2)← → 走(1,1)→ → 转(0,4)←→↑ → 走(0,4)↑ → 走(3,4)↑ → 走(3,0)→ → 走(0,0)↓。"
+    },
+    {
+      "id": 24,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 1,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 4,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 2,
+          "dir": "U"
+        },
+        {
+          "id": "s5",
+          "r": 3,
+          "c": 4,
+          "dir": "U"
+        },
+        {
+          "id": "s6",
+          "r": 4,
+          "c": 1,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 1,
+          "c": 3
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 1,
+      "peel": "走(4,1)← → 走(2,2)↑ → 走(0,1)↓ → 走(0,4)← → 走(3,4)↑ → 转(1,0)→→↓ → 走(1,0)↓。"
+    },
+    {
+      "id": 25,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 4,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 4,
+          "dir": "U"
+        },
+        {
+          "id": "s6",
+          "r": 3,
+          "c": 1,
+          "dir": "U"
+        },
+        {
+          "id": "s7",
+          "r": 4,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 2,
+          "c": 2
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 2,
+      "peel": "走(3,1)↑ → 走(4,2)← → 转(1,0)→→↓ → 走(1,0)↓ → 走(0,0)↓ → 走(0,4)← → 走(2,4)↑ → 转(1,2)↓→← → 走(1,2)←。"
+    },
+    {
+      "id": 26,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 4,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 3,
+          "dir": "D"
+        },
+        {
+          "id": "s5",
+          "r": 3,
+          "c": 1,
+          "dir": "U"
+        },
+        {
+          "id": "s6",
+          "r": 3,
+          "c": 4,
+          "dir": "U"
+        },
+        {
+          "id": "s7",
+          "r": 4,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 1,
+          "c": 2
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 2,
+      "peel": "走(1,3)↓ → 走(4,2)← → 走(3,1)↑ → 转(1,0)→→↓ → 走(1,0)↓ → 走(0,0)↓ → 走(0,4)← → 走(3,4)↑。"
+    },
+    {
+      "id": 27,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 4,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 4,
+          "dir": "U"
+        },
+        {
+          "id": "s6",
+          "r": 3,
+          "c": 1,
+          "dir": "U"
+        },
+        {
+          "id": "s7",
+          "r": 4,
+          "c": 1,
+          "dir": "L"
+        },
+        {
+          "id": "s8",
+          "r": 4,
+          "c": 3,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 2,
+          "c": 2
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 2,
+      "peel": "走(4,1)← → 走(3,1)↑ → 走(4,3)← → 转(1,0)→→↓ → 走(1,0)↓ → 走(0,0)↓ → 走(0,4)← → 走(2,4)↑ → 转(1,2)↓→← → 走(1,2)←。"
+    },
+    {
+      "id": 28,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 4,
+          "dir": "L"
+        },
+        {
+          "id": "s3",
+          "r": 1,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 2,
+          "dir": "D"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 4,
+          "dir": "U"
+        },
+        {
+          "id": "s6",
+          "r": 3,
+          "c": 1,
+          "dir": "U"
+        },
+        {
+          "id": "s7",
+          "r": 3,
+          "c": 3,
+          "dir": "L"
+        },
+        {
+          "id": "s8",
+          "r": 4,
+          "c": 2,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 1,
+          "c": 3
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 2,
+      "peel": "走(3,1)↑ → 走(3,3)← → 走(4,2)← → 走(1,2)↓ → 转(1,0)→→↓ → 走(1,0)↓ → 走(0,0)↓ → 走(0,4)← → 走(2,4)↑。"
+    },
+    {
+      "id": 29,
+      "width": 5,
+      "height": 5,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 1,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 0,
+          "c": 3,
+          "dir": "D"
+        },
+        {
+          "id": "s4",
+          "r": 1,
+          "c": 4,
+          "dir": "L"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s6",
+          "r": 2,
+          "c": 2,
+          "dir": "U"
+        },
+        {
+          "id": "s7",
+          "r": 3,
+          "c": 4,
+          "dir": "U"
+        },
+        {
+          "id": "s8",
+          "r": 4,
+          "c": 1,
+          "dir": "L"
+        },
+        {
+          "id": "s9",
+          "r": 4,
+          "c": 3,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 1,
+          "c": 2
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 2,
+      "peel": "走(4,1)← → 走(4,3)← → 走(0,3)↓ → 走(0,1)→ → 转(1,4)←→↑ → 走(1,4)↑ → 走(3,4)↑ → 转(2,2)↑→→ → 走(2,2)→ → 走(2,0)→ → 走(0,0)↓。"
+    },
+    {
+      "id": 30,
+      "width": 6,
+      "height": 6,
+      "sheep": [
+        {
+          "id": "s1",
+          "r": 0,
+          "c": 0,
+          "dir": "D"
+        },
+        {
+          "id": "s2",
+          "r": 0,
+          "c": 2,
+          "dir": "R"
+        },
+        {
+          "id": "s3",
+          "r": 0,
+          "c": 5,
+          "dir": "L"
+        },
+        {
+          "id": "s4",
+          "r": 2,
+          "c": 0,
+          "dir": "R"
+        },
+        {
+          "id": "s5",
+          "r": 2,
+          "c": 5,
+          "dir": "U"
+        },
+        {
+          "id": "s6",
+          "r": 3,
+          "c": 2,
+          "dir": "U"
+        },
+        {
+          "id": "s7",
+          "r": 4,
+          "c": 1,
+          "dir": "L"
+        },
+        {
+          "id": "s8",
+          "r": 5,
+          "c": 3,
+          "dir": "L"
+        }
+      ],
+      "obstacles": [
+        {
+          "r": 2,
+          "c": 3
+        }
+      ],
+      "tutorial": false,
+      "rotateTutorial": false,
+      "maxRotates": 2,
+      "peel": "走(4,1)← → 走(5,3)← → 转(0,5)←→↑ → 走(0,5)↑ → 走(0,2)→ → 走(2,5)↑ → 走(3,2)↑ → 转(2,0)→→↓ → 走(2,0)↓ → 走(0,0)↓。",
+      "note": "第一批压轴 6×6；更大棋盘留给后续关卡包（上限 9×9 / 30 羊）。"
+    }
+  ]
+}

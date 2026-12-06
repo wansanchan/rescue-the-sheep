@@ -1,0 +1,15 @@
+{
+  "name": "rescue-the-sheep",
+  "uuid": "b7e4c1a2-9f30-4d55-8c17-6a2e9b0d4f88",
+  "version": "1.0.0",
+  "creator": {
+    "version": "3.8.8"
+  },
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "check-levels": "tsx tools/check-levels.ts"
+  },
+  "devDependencies": {
+    "tsx": "4.20.6"
+  }
+}

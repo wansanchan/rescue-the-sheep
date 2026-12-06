@@ -1,0 +1,10 @@
+library/
+temp/
+local/
+profiles/
+build/
+native/
+node_modules/
+.DS_Store
+.cocos-creator-cache/
+*.log

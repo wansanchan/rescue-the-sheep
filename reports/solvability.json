@@ -1,0 +1,1278 @@
+{
+  "engineNote": "Search is leave order + remaining clockwise rotates + fixed obstacles. Peel text is not an input.",
+  "caps": {
+    "maxWidth": 9,
+    "maxHeight": 9,
+    "maxSheep": 30
+  },
+  "levelCount": 30,
+  "allSolvable": true,
+  "failed": [],
+  "levels": [
+    {
+      "id": 1,
+      "width": 3,
+      "height": 3,
+      "sheep": 3,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "width": 3,
+      "height": 3,
+      "sheep": 3,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "width": 3,
+      "height": 3,
+      "sheep": 3,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "width": 3,
+      "height": 3,
+      "sheep": 3,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "width": 3,
+      "height": 3,
+      "sheep": 3,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "R"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "width": 3,
+      "height": 3,
+      "sheep": 4,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "R"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "width": 3,
+      "height": 3,
+      "sheep": 4,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "width": 3,
+      "height": 3,
+      "sheep": 4,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "width": 3,
+      "height": 3,
+      "sheep": 5,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "width": 3,
+      "height": 3,
+      "sheep": 5,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "width": 4,
+      "height": 4,
+      "sheep": 4,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "R"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "width": 4,
+      "height": 4,
+      "sheep": 4,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "U"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "width": 4,
+      "height": 4,
+      "sheep": 2,
+      "obstacles": 1,
+      "maxRotates": 1,
+      "solvable": true,
+      "rotatesUsed": 1,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "L"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "width": 4,
+      "height": 4,
+      "sheep": 4,
+      "obstacles": 1,
+      "maxRotates": 1,
+      "solvable": true,
+      "rotatesUsed": 1,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "U"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "width": 4,
+      "height": 4,
+      "sheep": 7,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "width": 4,
+      "height": 4,
+      "sheep": 5,
+      "obstacles": 1,
+      "maxRotates": 2,
+      "solvable": true,
+      "rotatesUsed": 1,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "L"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "width": 4,
+      "height": 4,
+      "sheep": 5,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "width": 4,
+      "height": 4,
+      "sheep": 6,
+      "obstacles": 1,
+      "maxRotates": 2,
+      "solvable": true,
+      "rotatesUsed": 1,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "D"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "width": 4,
+      "height": 4,
+      "sheep": 7,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "width": 4,
+      "height": 4,
+      "sheep": 7,
+      "obstacles": 1,
+      "maxRotates": 1,
+      "solvable": true,
+      "rotatesUsed": 1,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "L"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "U"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "width": 5,
+      "height": 5,
+      "sheep": 4,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "R"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "width": 5,
+      "height": 5,
+      "sheep": 5,
+      "obstacles": 0,
+      "maxRotates": 0,
+      "solvable": true,
+      "rotatesUsed": 0,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "width": 5,
+      "height": 5,
+      "sheep": 6,
+      "obstacles": 1,
+      "maxRotates": 1,
+      "solvable": true,
+      "rotatesUsed": 1,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "L"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s1",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "R"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "width": 5,
+      "height": 5,
+      "sheep": 6,
+      "obstacles": 1,
+      "maxRotates": 1,
+      "solvable": true,
+      "rotatesUsed": 1,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "U"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "width": 5,
+      "height": 5,
+      "sheep": 7,
+      "obstacles": 1,
+      "maxRotates": 2,
+      "solvable": true,
+      "rotatesUsed": 2,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "L"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "U"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s4",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "width": 5,
+      "height": 5,
+      "sheep": 7,
+      "obstacles": 1,
+      "maxRotates": 2,
+      "solvable": true,
+      "rotatesUsed": 2,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "L"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s1",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "U"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "width": 5,
+      "height": 5,
+      "sheep": 8,
+      "obstacles": 1,
+      "maxRotates": 2,
+      "solvable": true,
+      "rotatesUsed": 2,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s8",
+          "dir": "L"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "U"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s4",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "L"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "width": 5,
+      "height": 5,
+      "sheep": 8,
+      "obstacles": 1,
+      "maxRotates": 2,
+      "solvable": true,
+      "rotatesUsed": 2,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s8",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "D"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s1",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "U"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "width": 5,
+      "height": 5,
+      "sheep": 9,
+      "obstacles": 1,
+      "maxRotates": 2,
+      "solvable": true,
+      "rotatesUsed": 2,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s8",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s9",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s4",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "U"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s6",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "width": 6,
+      "height": 6,
+      "sheep": 8,
+      "obstacles": 1,
+      "maxRotates": 2,
+      "solvable": true,
+      "rotatesUsed": 2,
+      "replayed": true,
+      "steps": [
+        {
+          "type": "leave",
+          "sheepId": "s7",
+          "dir": "L"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s8",
+          "dir": "L"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s3",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s3",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s2",
+          "dir": "R"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s5",
+          "dir": "U"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s6",
+          "dir": "U"
+        },
+        {
+          "type": "rotate",
+          "sheepId": "s4",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s4",
+          "dir": "D"
+        },
+        {
+          "type": "leave",
+          "sheepId": "s1",
+          "dir": "D"
+        }
+      ]
+    }
+  ]
+}

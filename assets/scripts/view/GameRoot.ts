@@ -1,0 +1,722 @@
+import {
+  _decorator,
+  AudioClip,
+  AudioSource,
+  Color,
+  Component,
+  JsonAsset,
+  Node,
+  ResolutionPolicy,
+  Sprite,
+  SpriteFrame,
+  UITransform,
+  resources,
+  view,
+} from "cc";
+import { TrafficMainAds, parseAdConfig, type AdUnitConfig, type GrassNotice, type ScreenMetrics } from "../core/ads";
+import { COPY, levelTitle, rotateLabel } from "../core/copy";
+import { DELTA } from "../core/types";
+import { obstacleKind, parseLevelPack } from "../core/level";
+import { DESIGN_H, DESIGN_W, layoutPlay, rectCenter, type PlayLayout } from "../core/layout";
+import { Progress, type ResumeState } from "../core/progress";
+import { showRotateButton } from "../core/rules";
+import { Session } from "../core/session";
+import type { LevelDef, LevelPack, Sheep } from "../core/types";
+import { cocosStore, wechatAdFactory, wechatSafeBottomPx, wechatScreen } from "../platform/wechat";
+import { PALETTE, addLabel, addSprite, clear, onTap, paintRound, place, shake, tweenTo, uiNode } from "./ui";
+
+const { ccclass } = _decorator;
+
+type Screen = "title" | "select" | "play";
+
+@ccclass("GameRoot")
+export class GameRoot extends Component {
+  private pack: LevelPack = { levels: [] };
+  private adConfig: AdUnitConfig = parseAdConfig(null);
+  private frames = new Map<string, SpriteFrame>();
+  private clips = new Map<string, AudioClip>();
+  private progress = new Progress(cocosStore());
+  private screenMetrics: ScreenMetrics = { screenWidth: 375, screenHeight: 667 };
+  private ads: TrafficMainAds | null = null;
+  private bannerDesign = 0;
+  private root!: Node;
+  private session: Session | null = null;
+  private level: LevelDef | null = null;
+  private screen: Screen = "title";
+  private sheepNodes = new Map<string, Node>();
+  private settingsOpen = false;
+  private sawLeave = false;
+  private sawRotate = false;
+  private bgm: AudioSource | null = null;
+  private sfx: AudioSource | null = null;
+
+  onLoad(): void {
+    view.setDesignResolutionSize(DESIGN_W, DESIGN_H, ResolutionPolicy.FIXED_WIDTH);
+    this.root = uiNode("root", this.node, DESIGN_W, DESIGN_H);
+    this.bgm = this.node.addComponent(AudioSource);
+    this.sfx = this.node.addComponent(AudioSource);
+    this.bgm.loop = true;
+    this.bgm.volume = 0.35;
+    view.setResizeCallback(() => {
+      if (this.screen === "play") this.renderPlay();
+    });
+    void this.boot();
+  }
+
+  onDestroy(): void {
+    this.ads?.destroyBanner();
+    view.setResizeCallback(null);
+  }
+
+  private async boot(): Promise<void> {
+    await Promise.all([this.loadJson(), this.loadFrames(), this.loadClips()]);
+    this.screenMetrics = wechatScreen();
+    this.ads = new TrafficMainAds({
+      config: this.adConfig,
+      factory: wechatAdFactory(),
+      screen: this.screenMetrics,
+      safeBottomPx: wechatSafeBottomPx(),
+      onGrass: (notice) => this.onGrass(notice),
+    });
+    this.applyAudio();
+    this.showTitle();
+  }
+
+  private loadJson(): Promise<void> {
+    return new Promise((resolve) => {
+      resources.load("levels/levels", JsonAsset, (levelError, levelAsset) => {
+        if (!levelError && levelAsset) {
+          try {
+            this.pack = parseLevelPack(levelAsset.json);
+          } catch (error) {
+            console.error(error);
+          }
+        }
+        resources.load("config/ads", JsonAsset, (adError, adAsset) => {
+          if (!adError && adAsset) {
+            try {
+              this.adConfig = parseAdConfig(adAsset.json);
+            } catch (error) {
+              console.error(error);
+              this.adConfig = parseAdConfig(null);
+            }
+          }
+          resolve();
+        });
+      });
+    });
+  }
+
+  private loadFrames(): Promise<void> {
+    return new Promise((resolve) => {
+      resources.loadDir("textures", SpriteFrame, (error, frames) => {
+        if (!error && frames) {
+          for (const frame of frames) this.frames.set(frame.name, frame);
+        }
+        resolve();
+      });
+    });
+  }
+
+  private loadClips(): Promise<void> {
+    return new Promise((resolve) => {
+      resources.loadDir("audio", AudioClip, (error, clips) => {
+        if (!error && clips) {
+          for (const clip of clips) this.clips.set(clip.name, clip);
+        }
+        resolve();
+      });
+    });
+  }
+
+  private visible(): { w: number; h: number } {
+    const size = view.getVisibleSize();
+    return {
+      w: size.width > 0 ? size.width : DESIGN_W,
+      h: size.height > 0 ? size.height : DESIGN_H,
+    };
+  }
+
+  private fitRoot(): { w: number; h: number } {
+    const size = this.visible();
+    const transform = this.root.getComponent(UITransform)!;
+    transform.setContentSize(size.w, size.h);
+    return size;
+  }
+
+  private showTitle(): void {
+    this.leavePlay();
+    this.screen = "title";
+    this.settingsOpen = false;
+    const { w, h } = this.fitRoot();
+    clear(this.root);
+    const bg = uiNode("sky", this.root, w, h);
+    paintRound(bg, PALETTE.sky, 0);
+    const hero = this.frames.get("sheep_happy_D") ?? this.frames.get("sheep_idle_D");
+    if (hero) {
+      const picture = addSprite(this.root, hero, 180, 180);
+      place(picture, 0, 180);
+    }
+    const title = addLabel(this.root, COPY.title, 64, PALETTE.ink, w - 80, 90);
+    place(title.node, 0, 40);
+    this.button(this.root, COPY.start, 0, -80, 280, 76, PALETTE.orange, () => this.showSelect());
+    const data = this.progress.load();
+    if (data.resume || data.unlockedLevel > 1 || data.clearCount > 0) {
+      this.button(this.root, COPY.continue, 0, -180, 280, 76, PALETTE.blue, () => this.continueGame());
+    }
+    this.button(this.root, COPY.settings, 0, -280, 280, 68, PALETTE.cream, () => this.toggleSettings());
+    this.applyAudio();
+  }
+
+  private toggleSettings(): void {
+    this.settingsOpen = !this.settingsOpen;
+    if (!this.settingsOpen) {
+      this.showTitle();
+      return;
+    }
+    const { w, h } = this.fitRoot();
+    const shade = uiNode("settings-shade", this.root, w, h);
+    paintRound(shade, PALETTE.shade, 0);
+    shade.on(Node.EventType.TOUCH_END, (event: { propagationStopped: boolean }) => {
+      event.propagationStopped = true;
+      this.settingsOpen = false;
+      this.showTitle();
+    });
+    const panel = uiNode("settings", shade, 460, 280);
+    panel.on(Node.EventType.TOUCH_END, (event: { propagationStopped: boolean }) => {
+      event.propagationStopped = true;
+    });
+    place(panel, 0, -40);
+    paintRound(panel, PALETTE.white, 28);
+    const data = this.progress.load();
+    addLabel(panel, COPY.settings, 36, PALETTE.ink, 400, 56).node.setPosition(0, 80, 0);
+    this.button(panel, `${COPY.music} ${data.musicOn ? COPY.on : COPY.off}`, 0, 10, 320, 64, PALETTE.cream, () => {
+      const next = this.progress.load();
+      next.musicOn = !next.musicOn;
+      this.progress.save(next);
+      this.showTitle();
+      this.toggleSettings();
+    });
+    this.button(panel, `${COPY.sfx} ${data.sfxOn ? COPY.on : COPY.off}`, 0, -70, 320, 64, PALETTE.cream, () => {
+      const next = this.progress.load();
+      next.sfxOn = !next.sfxOn;
+      this.progress.save(next);
+      this.showTitle();
+      this.toggleSettings();
+    });
+  }
+
+  private continueGame(): void {
+    const data = this.progress.load();
+    if (data.resume && this.progress.isUnlocked(data.resume.levelId)) {
+      this.playLevel(data.resume.levelId, data.resume);
+      return;
+    }
+    this.playLevel(Math.min(data.unlockedLevel, this.pack.levels.length || 1));
+  }
+
+  private showSelect(): void {
+    this.leavePlay();
+    this.screen = "select";
+    const { w, h } = this.fitRoot();
+    clear(this.root);
+    const bg = uiNode("sky", this.root, w, h);
+    paintRound(bg, PALETTE.sky, 0);
+    const title = addLabel(this.root, COPY.title, 40, PALETTE.ink, w - 40, 56);
+    place(title.node, 0, h / 2 - 48);
+    this.button(this.root, COPY.back, -w / 2 + 90, h / 2 - 48, 140, 56, PALETTE.cream, () => this.showTitle());
+    const cols = 5;
+    const gap = 12;
+    const rows = Math.ceil(this.pack.levels.length / cols);
+    const cell = Math.max(
+      64,
+      Math.min(
+        120,
+        Math.floor((w - 40 - gap * (cols - 1)) / cols),
+        Math.floor((h - 180 - gap * (rows - 1)) / rows),
+      ),
+    );
+    const gridW = cols * cell + (cols - 1) * gap;
+    const gridH = rows * cell + (rows - 1) * gap;
+    const originX = -gridW / 2 + cell / 2;
+    const originY = h / 2 - 120 - cell / 2;
+    this.pack.levels.forEach((level, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      const unlocked = this.progress.isUnlocked(level.id);
+      const node = uiNode(`level-${level.id}`, this.root, cell, cell);
+      place(node, originX + col * (cell + gap), originY - row * (cell + gap));
+      paintRound(node, unlocked ? PALETTE.orange : PALETTE.locked, 18);
+      addLabel(node, unlocked ? String(level.id) : "·", unlocked ? 36 : 28, PALETTE.ink, cell - 8, cell - 8);
+      if (unlocked) {
+        onTap(node, () => {
+          this.sfxOne("tap", 0.45);
+          this.playLevel(level.id);
+        });
+      }
+    });
+    void gridH;
+  }
+
+  private playLevel(id: number, resume?: ResumeState): void {
+    const level = this.pack.levels.find((item) => item.id === id);
+    if (!level || !this.progress.isUnlocked(id)) {
+      this.showSelect();
+      return;
+    }
+    this.level = level;
+    this.session = new Session(level);
+    this.sawLeave = false;
+    this.sawRotate = false;
+    if (resume && this.resumeFits(level, resume)) {
+      this.session.restore(
+        { sheep: resume.sheep, rotatesLeft: resume.rotatesLeft, pen: resume.pen },
+        resume.undo,
+      );
+      this.sawLeave = resume.pen.length > 0;
+      this.sawRotate = resume.rotatesLeft < level.maxRotates;
+    }
+    this.screen = "play";
+    this.refreshScreenMetrics();
+    this.ads?.mountBanner();
+    this.renderPlay();
+    this.persist();
+  }
+
+  private resumeFits(level: LevelDef, resume: ResumeState): boolean {
+    if (resume.levelId !== level.id) return false;
+    const ids = new Set(level.sheep.map((sheep) => sheep.id));
+    if (resume.sheep.length + resume.pen.length !== level.sheep.length) return false;
+    const seen = new Set<string>();
+    for (const sheep of resume.sheep) {
+      if (!ids.has(sheep.id) || seen.has(sheep.id)) return false;
+      if (sheep.r < 0 || sheep.c < 0 || sheep.r >= level.height || sheep.c >= level.width) return false;
+      seen.add(sheep.id);
+    }
+    for (const id of resume.pen) {
+      if (!ids.has(id) || seen.has(id)) return false;
+      seen.add(id);
+    }
+    return seen.size === ids.size;
+  }
+
+  private renderPlay(): void {
+    if (!this.session || !this.level || this.screen !== "play") return;
+    const session = this.session;
+    const level = this.level;
+    const { w, h } = this.fitRoot();
+    clear(this.root);
+    this.sheepNodes.clear();
+    const bg = uiNode("sky", this.root, w, h);
+    paintRound(bg, PALETTE.sky, 0);
+    const layout = layoutPlay({
+      screenW: w,
+      screenH: h,
+      cols: level.width,
+      rows: level.height,
+      bannerHeight: this.bannerDesign,
+      safeBottom: wechatSafeBottomPx() * this.frameScale(),
+    });
+    this.drawPen(layout, w, h, session);
+    this.drawToolbar(layout, w, h, session, level);
+    this.drawBoard(layout, w, h, session, level);
+    this.drawGrass(layout, w, h);
+    if (session.isStuck()) this.showModal(COPY.stuck, false);
+    else if (session.suggestRotate()) {
+      const hint = addLabel(this.root, COPY.tryRotate, 28, PALETTE.ink, w - 80, 40);
+      const center = rectCenter(
+        { x: 40, y: layout.board.y - 36, w: w - 80, h: 36 },
+        w,
+        h,
+      );
+      place(hint.node, center.x, center.y);
+    }
+  }
+
+  private drawPen(layout: PlayLayout, w: number, h: number, session: Session): void {
+    const center = rectCenter(layout.pen, w, h);
+    const pen = uiNode("pen", this.root, layout.pen.w, layout.pen.h);
+    place(pen, center.x, center.y);
+    const frame = this.frames.get("pen");
+    if (frame) addSprite(pen, frame, layout.pen.w, layout.pen.h);
+    else paintRound(pen, PALETTE.pen, 24);
+    addLabel(pen, `${COPY.pen} ${session.pen.length}`, 28, PALETTE.ink, layout.pen.w - 24, 36).node.setPosition(
+      0,
+      layout.pen.h / 2 - 24,
+      0,
+    );
+    const shown = session.pen.slice(-8);
+    const icon = Math.min(56, layout.pen.h - 48);
+    shown.forEach((id, index) => {
+      const happy = this.frames.get("sheep_happy_D");
+      const node = happy
+        ? addSprite(pen, happy, icon, icon)
+        : uiNode(id, pen, icon, icon);
+      if (!happy) paintRound(node, PALETTE.cream, 16);
+      const span = shown.length * (icon + 6);
+      place(node, -span / 2 + icon / 2 + index * (icon + 6), -8);
+    });
+  }
+
+  private drawToolbar(layout: PlayLayout, w: number, h: number, session: Session, level: LevelDef): void {
+    if (layout.toolbar.h < 8) return;
+    const center = rectCenter(layout.toolbar, w, h);
+    const bar = uiNode("toolbar", this.root, layout.toolbar.w, layout.toolbar.h);
+    place(bar, center.x, center.y);
+    const audio = this.progress.load();
+    const muted = !audio.musicOn && !audio.sfxOn;
+    const buttons: Array<{ text: string; color: Color; action: () => void }> = [
+      { text: COPY.undo, color: PALETTE.cream, action: () => this.onUndo() },
+      { text: COPY.reset, color: PALETTE.cream, action: () => this.onReset() },
+      { text: COPY.back, color: PALETTE.blue, action: () => this.showSelect() },
+      { text: muted ? COPY.sound : COPY.mute, color: PALETTE.cream, action: () => this.onMute() },
+    ];
+    if (showRotateButton(level.maxRotates, session.rotatesLeft)) {
+      buttons.splice(2, 0, {
+        text: rotateLabel(session.rotatesLeft),
+        color: PALETTE.orange,
+        action: () => this.onRotate(),
+      });
+    }
+    const gap = 8;
+    const bw = Math.max(64, Math.floor((layout.toolbar.w - gap * (buttons.length + 1)) / buttons.length));
+    const bh = Math.max(36, layout.toolbar.h - 16);
+    buttons.forEach((button, index) => {
+      const node = this.button(bar, button.text, 0, 0, bw, bh, button.color, button.action);
+      const total = buttons.length * bw + (buttons.length - 1) * gap;
+      place(node, -total / 2 + bw / 2 + index * (bw + gap), 0);
+    });
+    const heading = addLabel(this.root, levelTitle(level.id), 22, PALETTE.ink, 160, 28);
+    place(heading.node, 0, center.y + layout.toolbar.h / 2 + 16);
+  }
+
+  private drawBoard(layout: PlayLayout, w: number, h: number, session: Session, level: LevelDef): void {
+    const center = rectCenter(layout.board, w, h);
+    const board = uiNode("board", this.root, layout.board.w, layout.board.h);
+    place(board, center.x, center.y);
+    paintRound(board, PALETTE.wood, 18);
+    const cell = layout.cell;
+    for (let r = 0; r < level.height; r += 1) {
+      for (let c = 0; c < level.width; c += 1) {
+        const tile = uiNode(`cell-${r}-${c}`, board, cell - 6, cell - 6);
+        place(tile, this.cellX(c, cell, layout.board.w), this.cellY(r, cell, layout.board.h));
+        const grass = this.frames.get("grass_cell");
+        if (grass) addSprite(tile, grass, cell - 6, cell - 6);
+        else paintRound(tile, (r + c) % 2 === 0 ? PALETTE.cellA : PALETTE.cellB, 10);
+      }
+    }
+    for (const obstacle of level.obstacles) {
+      const kind = obstacleKind(obstacle);
+      const node = addSprite(board, this.frames.get(kind === "hay" ? "obstacle_hay" : "obstacle_rock"), cell - 10, cell - 10);
+      place(node, this.cellX(obstacle.c, cell, layout.board.w), this.cellY(obstacle.r, cell, layout.board.h));
+    }
+    for (const sheep of session.sheep) {
+      const frame = this.frames.get(`sheep_idle_${sheep.dir}`);
+      const node = frame ? addSprite(board, frame, cell - 8, cell - 8) : uiNode(sheep.id, board, cell - 8, cell - 8);
+      if (!frame) {
+        paintRound(node, PALETTE.cream, 20);
+        addLabel(node, arrow(sheep.dir), 28, PALETTE.ink, cell - 12, cell - 12);
+      }
+      place(node, this.cellX(sheep.c, cell, layout.board.w), this.cellY(sheep.r, cell, layout.board.h));
+      if (session.selectedId === sheep.id) {
+        node.setScale(1.08, 1.08, 1);
+      }
+      this.sheepNodes.set(sheep.id, node);
+      onTap(node, () => this.onTapSheep(sheep.id));
+      if (
+        session.selectedId === sheep.id &&
+        showRotateButton(level.maxRotates, session.rotatesLeft)
+      ) {
+        const chip = this.button(board, "转", 0, 0, Math.max(36, cell * 0.46), Math.max(36, cell * 0.46), PALETTE.orange, () =>
+          this.onRotate(),
+        );
+        place(
+          chip,
+          this.cellX(sheep.c, cell, layout.board.w) + cell * 0.28,
+          this.cellY(sheep.r, cell, layout.board.h) + cell * 0.28,
+        );
+      }
+    }
+    this.drawCoach(board, layout, session, level);
+  }
+
+  private drawCoach(board: Node, layout: PlayLayout, session: Session, level: LevelDef): void {
+    if (level.tutorial && !this.sawLeave) {
+      const hint = addLabel(this.root, COPY.level1Hint, 26, PALETTE.ink, layout.board.w, 40);
+      const host = this.visible();
+      place(hint.node, 0, rectCenter(layout.board, host.w, host.h).y - layout.board.h / 2 - 28);
+      const target = session.sheep.find((sheep) => session.canLeave(sheep.id));
+      const finger = this.frames.get("finger");
+      if (target && finger) {
+        const node = addSprite(board, finger, layout.cell * 0.7, layout.cell * 0.7);
+        place(
+          node,
+          this.cellX(target.c, layout.cell, layout.board.w) + layout.cell * 0.42,
+          this.cellY(target.r, layout.cell, layout.board.h) - layout.cell * 0.42,
+        );
+      }
+    }
+    if (level.rotateTutorial && !this.sawRotate) {
+      const hint = addLabel(this.root, COPY.rotateTutorial, 28, PALETTE.ink, layout.board.w + 40, 44);
+      const host = this.visible();
+      place(hint.node, 0, rectCenter(layout.board, host.w, host.h).y + layout.board.h / 2 + 28);
+    }
+  }
+
+  private drawGrass(layout: PlayLayout, w: number, h: number): void {
+    const center = rectCenter(layout.grass, w, h);
+    const grass = uiNode("grass", this.root, layout.grass.w, layout.grass.h);
+    place(grass, center.x, center.y);
+    paintRound(grass, PALETTE.grass, 0);
+    const tile = this.frames.get("grass_cell");
+    if (tile) {
+      const columns = Math.max(1, Math.floor(layout.grass.w / 80));
+      for (let index = 0; index < columns; index += 1) {
+        const node = addSprite(grass, tile, 72, 72);
+        place(node, -layout.grass.w / 2 + 48 + index * ((layout.grass.w - 24) / columns), 0);
+      }
+    }
+  }
+
+  private async onTapSheep(id: string): Promise<void> {
+    const session = this.session;
+    if (!session || session.busy) return;
+    const result = session.tap(id);
+    if (result.kind === "ignored") return;
+    if (result.kind === "blocked") {
+      this.sfxOne("baa-soft", 0.4);
+      const node = this.sheepNodes.get(id);
+      if (node) {
+        const blocked = this.frames.get(`sheep_blocked_${result.sheep.dir}`);
+        shake(node);
+        const sprite = node.getComponent(Sprite);
+        if (blocked && sprite) sprite.spriteFrame = blocked;
+      }
+      if (result.blocker && this.level) {
+        this.flashBlocker(result.blocker.r, result.blocker.c);
+      }
+      return;
+    }
+    this.sawLeave = true;
+    this.sfxOne("baa", 0.7);
+    session.setBusy(true);
+    try {
+      const node = this.sheepNodes.get(id);
+      if (node) {
+        const run = this.frames.get(`sheep_run_${result.sheep.dir}`);
+        const sprite = node.getComponent(Sprite);
+        if (run && sprite) sprite.spriteFrame = run;
+        const step = DELTA[result.sheep.dir];
+        const distance = 520;
+        await tweenTo(node, node.position.x + step.dc * distance, node.position.y - step.dr * distance, 0.34);
+      }
+    } finally {
+      session.setBusy(false);
+      this.persist();
+      if (session.isWin()) this.showWin();
+      else this.renderPlay();
+    }
+  }
+
+  private flashBlocker(r: number, c: number): void {
+    const board = this.root.getChildByName("board");
+    const level = this.level;
+    if (!board || !level) return;
+    const transform = board.getComponent(UITransform)!;
+    const cell = transform.width / level.width;
+    const mark = uiNode("block", board, cell - 8, cell - 8);
+    place(mark, this.cellX(c, cell, transform.width), this.cellY(r, cell, transform.height));
+    paintRound(mark, new Color(255, 120, 110, 160), 12);
+    setTimeout(() => mark.destroy(), 360);
+  }
+
+  private onRotate(): void {
+    const session = this.session;
+    if (!session) return;
+    const result = session.rotate();
+    if (!result.ok) return;
+    this.sawRotate = true;
+    this.sfxOne("whoosh", 0.55);
+    this.persist();
+    this.renderPlay();
+  }
+
+  private onUndo(): void {
+    const session = this.session;
+    if (!session || !session.undo()) return;
+    this.sfxOne("tap", 0.4);
+    this.persist();
+    this.renderPlay();
+  }
+
+  private onReset(): void {
+    if (!this.session || this.session.busy) return;
+    this.session.reset();
+    this.sawLeave = false;
+    this.sawRotate = false;
+    this.sfxOne("tap", 0.4);
+    this.persist();
+    this.renderPlay();
+  }
+
+  private onMute(): void {
+    const data = this.progress.load();
+    const hearing = data.musicOn || data.sfxOn;
+    data.musicOn = !hearing;
+    data.sfxOn = !hearing;
+    this.progress.save(data);
+    this.applyAudio();
+    this.renderPlay();
+  }
+
+  private showWin(): void {
+    if (!this.level) return;
+    const total = this.pack.levels.length;
+    this.progress.onWin(this.level.id, total);
+    this.sfxOne("success", 0.9);
+    this.showModal(COPY.win, true);
+  }
+
+  private showModal(message: string, win: boolean): void {
+    const { w, h } = this.visible();
+    const shade = uiNode("modal", this.root, w, h);
+    paintRound(shade, PALETTE.shade, 0);
+    shade.on(Node.EventType.TOUCH_END, (event: { propagationStopped: boolean }) => {
+      event.propagationStopped = true;
+    });
+    const panel = uiNode("panel", shade, Math.min(520, w - 80), 320);
+    paintRound(panel, PALETTE.white, 28);
+    addLabel(panel, message, 40, PALETTE.ink, 460, 80).node.setPosition(0, 70, 0);
+    if (win) {
+      const hasNext = this.level !== null && this.level.id < this.pack.levels.length;
+      if (hasNext) {
+        this.button(panel, COPY.next, 0, -10, 280, 68, PALETTE.orange, () => void this.onNext());
+      } else {
+        this.button(panel, COPY.backToSelect, 0, -10, 280, 68, PALETTE.orange, () => this.showSelect());
+      }
+      this.button(panel, COPY.replay, 0, -100, 280, 64, PALETTE.cream, () => this.onReset());
+    } else {
+      this.button(panel, COPY.undo, 0, -10, 280, 68, PALETTE.orange, () => this.onUndo());
+      this.button(panel, COPY.reset, 0, -100, 280, 64, PALETTE.cream, () => this.onReset());
+    }
+  }
+
+  private async onNext(): Promise<void> {
+    const current = this.level;
+    if (!current) return;
+    const clears = this.progress.load().clearCount;
+    const modal = this.root.getChildByName("modal");
+    modal?.destroy();
+    const outcome = await this.ads?.onLeaveSuccess(clears);
+    void outcome;
+    const nextId = current.id + 1;
+    if (nextId > this.pack.levels.length) this.showSelect();
+    else this.playLevel(nextId);
+  }
+
+  private onGrass(notice: GrassNotice): void {
+    const frame = view.getFrameSize();
+    const visible = view.getVisibleSize();
+    const scale = frame.height > 0 ? visible.height / frame.height : 1;
+    this.bannerDesign = notice.kind === "empty" ? 0 : notice.heightPx * scale;
+    if (this.screen === "play" && this.session && !this.session.busy) this.renderPlay();
+  }
+
+  private frameScale(): number {
+    const frame = view.getFrameSize();
+    const visible = view.getVisibleSize();
+    return frame.height > 0 ? visible.height / frame.height : 1;
+  }
+
+  private refreshScreenMetrics(): void {
+    const next = wechatScreen();
+    this.screenMetrics.screenWidth = next.screenWidth;
+    this.screenMetrics.screenHeight = next.screenHeight;
+  }
+
+  private leavePlay(): void {
+    this.ads?.destroyBanner();
+    this.bannerDesign = 0;
+  }
+
+  private persist(): void {
+    const session = this.session;
+    const level = this.level;
+    if (!session || !level || session.isWin()) return;
+    const data = this.progress.load();
+    data.resume = {
+      levelId: level.id,
+      sheep: session.sheep.map((sheep) => ({ ...sheep })),
+      rotatesLeft: session.rotatesLeft,
+      pen: session.pen.slice(),
+      undo: session.exportHistory(),
+    };
+    this.progress.save(data);
+  }
+
+  private applyAudio(): void {
+    const data = this.progress.load();
+    if (!this.bgm) return;
+    this.bgm.volume = data.musicOn ? 0.35 : 0;
+    const clip = this.clips.get("bgm");
+    if (data.musicOn && clip) {
+      if (this.bgm.clip !== clip) this.bgm.clip = clip;
+      if (!this.bgm.playing) this.bgm.play();
+    } else if (this.bgm.playing) {
+      this.bgm.pause();
+    }
+  }
+
+  private sfxOne(name: string, volume: number): void {
+    const data = this.progress.load();
+    if (!data.sfxOn || !this.sfx) return;
+    const clip = this.clips.get(name);
+    if (!clip) return;
+    this.sfx.playOneShot(clip, volume);
+  }
+
+  private button(
+    parent: Node,
+    text: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    color: Color,
+    action: () => void,
+  ): Node {
+    const node = uiNode(`btn-${text}`, parent, w, h);
+    place(node, x, y);
+    const plate = this.frames.get("ui_round");
+    if (plate) {
+      const sprite = node.addComponent(Sprite);
+      sprite.spriteFrame = plate;
+      sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+      sprite.color = color;
+      node.getComponent(UITransform)!.setContentSize(w, h);
+    } else {
+      paintRound(node, color, 18);
+    }
+    addLabel(node, text, Math.min(28, Math.floor(h * 0.4)), PALETTE.ink, w - 12, h - 8);
+    onTap(node, () => {
+      this.sfxOne("tap", 0.35);
+      action();
+    });
+    return node;
+  }
+
+  private cellX(c: number, cell: number, boardW: number): number {
+    return -boardW / 2 + cell / 2 + c * cell;
+  }
+
+  private cellY(r: number, cell: number, boardH: number): number {
+    return boardH / 2 - cell / 2 - r * cell;
+  }
+}
+
+function arrow(dir: Sheep["dir"]): string {
+  if (dir === "U") return "↑";
+  if (dir === "D") return "↓";
+  if (dir === "L") return "←";
+  return "→";
+}

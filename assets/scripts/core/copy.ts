@@ -1,0 +1,35 @@
+/** Player-facing strings. Rotate tutorial copy is locked. */
+export const COPY = {
+  title: "解救小羊",
+  start: "开始",
+  continue: "继续",
+  settings: "设置",
+  music: "音乐",
+  sfx: "音效",
+  back: "返回",
+  undo: "撤销",
+  reset: "重置",
+  mute: "静音",
+  sound: "声音",
+  next: "下一关",
+  replay: "再玩一次",
+  backToSelect: "返回选关",
+  win: "小羊都回家啦",
+  stuck: "好像走不通了",
+  rotateTutorial: "转个方向，路就通了",
+  level1Hint: "先点箭头前面没有挡住的小羊",
+  tryRotate: "试试转向",
+  pen: "羊圈",
+  locked: "还没解锁",
+  allClear: "小羊都回家啦",
+  on: "开",
+  off: "关",
+} as const;
+
+export function rotateLabel(left: number): string {
+  return `转向 ×${left}`;
+}
+
+export function levelTitle(id: number): string {
+  return `第 ${id} 关`;
+}
