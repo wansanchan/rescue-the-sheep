@@ -20,13 +20,13 @@ import { TrafficMainAds, parseAdConfig, type AdUnitConfig, type GrassNotice, typ
 import { COPY, HEALTH_LINES, levelTitle, rotateLabel } from "../core/copy";
 import { DELTA } from "../core/types";
 import { obstacleKind, parseLevelPack } from "../core/level";
-import { DESIGN_H, DESIGN_W, layoutPlay, rectCenter, type PlayLayout } from "../core/layout";
+import { DESIGN_H, DESIGN_W, homeWaypoints, layoutPlay, rectCenter, segmentDir, type PlayLayout } from "../core/layout";
 import { Progress, type ResumeState } from "../core/progress";
 import { showRotateButton } from "../core/rules";
 import { Session } from "../core/session";
 import type { LevelDef, LevelPack, Sheep } from "../core/types";
 import { cocosStore, wechatAdFactory, wechatSafeBottomPx, wechatScreen } from "../platform/wechat";
-import { PALETTE, addLabel, addSprite, clear, onTap, paintRound, place, shake, tweenTo, uiNode } from "./ui";
+import { PALETTE, addLabel, addSprite, clear, onTap, paintRound, place, shake, uiNode } from "./ui";
 
 const { ccclass } = _decorator;
 
@@ -365,6 +365,7 @@ export class GameRoot extends Component {
       bannerHeight: this.bannerDesign,
       safeBottom: wechatSafeBottomPx() * this.frameScale(),
     });
+    this.drawPaths(layout, w, h);
     this.drawPen(layout, w, h, session);
     this.drawToolbar(layout, w, h, session, level);
     this.drawBoard(layout, w, h, session, level);
@@ -385,25 +386,64 @@ export class GameRoot extends Component {
     const center = rectCenter(layout.pen, w, h);
     const pen = uiNode("pen", this.root, layout.pen.w, layout.pen.h);
     place(pen, center.x, center.y);
-    const frame = this.frames.get("pen");
-    if (frame) addSprite(pen, frame, layout.pen.w, layout.pen.h);
-    else paintRound(pen, PALETTE.pen, 24);
+    paintRound(pen, new Color(198, 220, 120, 255), 18);
     addLabel(pen, `${COPY.pen} ${session.pen.length}`, 28, PALETTE.ink, layout.pen.w - 24, 36).node.setPosition(
       0,
       layout.pen.h / 2 - 24,
       0,
     );
-    const shown = session.pen.slice(-8);
-    const icon = Math.min(56, layout.pen.h - 48);
+    const railH = Math.max(52, layout.pen.h * 0.4);
+    const shown = session.pen.slice(-6);
+    const icon = Math.min(56, Math.max(36, layout.pen.h * 0.28));
     shown.forEach((id, index) => {
       const happy = this.frames.get("sheep_happy_D");
-      const node = happy
-        ? addSprite(pen, happy, icon, icon)
-        : uiNode(id, pen, icon, icon);
+      const node = happy ? addSprite(pen, happy, icon, icon) : uiNode(id, pen, icon, icon);
       if (!happy) paintRound(node, PALETTE.cream, 16);
-      const span = shown.length * (icon + 6);
-      place(node, -span / 2 + icon / 2 + index * (icon + 6), -8);
+      const span = shown.length * (icon + 4);
+      place(node, -span / 2 + icon / 2 + index * (icon + 4), -layout.pen.h / 2 + railH + icon * 0.15);
+      const popped = index === shown.length - 1 ? 1.08 : 1;
+      node.setScale(0.2, 0.2, 1);
+      tween(node)
+        .to(0.28, { scale: new Vec3(popped, popped, 1) }, { easing: "backOut" })
+        .start();
     });
+    this.drawFence(pen, layout, session.isWin());
+  }
+
+  private drawPaths(layout: PlayLayout, w: number, h: number): void {
+    const dirt = new Color(239, 211, 160, 255);
+    for (const rect of [layout.paths.left, layout.paths.right, layout.paths.top, layout.paths.bottom]) {
+      const lane = uiNode("lane", this.root, rect.w, rect.h);
+      const center = rectCenter(rect, w, h);
+      place(lane, center.x, center.y);
+      paintRound(lane, dirt, 12);
+    }
+  }
+
+  private drawFence(pen: Node, layout: PlayLayout, closed: boolean): void {
+    const frame = this.frames.get("pen");
+    const railH = Math.max(52, layout.pen.h * 0.4);
+    const panelW = railH * 0.9;
+    const step = panelW * 0.74;
+    const leftGate = layout.paths.left.x + layout.paths.left.w / 2 - layout.pen.x;
+    const rightGate = layout.paths.right.x + layout.paths.right.w / 2 - layout.pen.x;
+    const gateW = Math.max(36, layout.paths.left.w * 0.92);
+    const holeAt = (center: number) =>
+      Math.abs(center - leftGate) < gateW * 0.62 || Math.abs(center - rightGate) < gateW * 0.62;
+    for (let x = -panelW * 0.2; x < layout.pen.w - panelW * 0.15; x += step) {
+      const center = x + panelW / 2;
+      if (holeAt(center) && !closed) continue;
+      if (!frame) continue;
+      const panel = addSprite(pen, frame, panelW, railH);
+      place(panel, center - layout.pen.w / 2, -layout.pen.h / 2 + railH / 2);
+    }
+    if (!closed) {
+      for (const gate of [leftGate, rightGate]) {
+        const mouth = uiNode("gate", pen, gateW, railH * 0.72);
+        place(mouth, gate - layout.pen.w / 2, -layout.pen.h / 2 + railH * 0.36);
+        paintRound(mouth, new Color(239, 211, 160, 255), 10);
+      }
+    }
   }
 
   private drawToolbar(layout: PlayLayout, w: number, h: number, session: Session, level: LevelDef): void {
@@ -442,7 +482,7 @@ export class GameRoot extends Component {
     const center = rectCenter(layout.board, w, h);
     const board = uiNode("board", this.root, layout.board.w, layout.board.h);
     place(board, center.x, center.y);
-    paintRound(board, PALETTE.wood, 18);
+    paintRound(board, new Color(236, 196, 132, 255), 28);
     const cell = layout.cell;
     for (let r = 0; r < level.height; r += 1) {
       for (let c = 0; c < level.width; c += 1) {
@@ -460,15 +500,24 @@ export class GameRoot extends Component {
     }
     for (const sheep of session.sheep) {
       const frame = this.frames.get(`sheep_idle_${sheep.dir}`);
-      const node = frame ? addSprite(board, frame, cell - 8, cell - 8) : uiNode(sheep.id, board, cell - 8, cell - 8);
-      if (!frame) {
-        paintRound(node, PALETTE.cream, 20);
-        addLabel(node, arrow(sheep.dir), 28, PALETTE.ink, cell - 12, cell - 12);
-      }
-      place(node, this.cellX(sheep.c, cell, layout.board.w), this.cellY(sheep.r, cell, layout.board.h));
-      if (session.selectedId === sheep.id) {
-        node.setScale(1.08, 1.08, 1);
-      }
+      const size = Math.round(Math.min(cell * 1.15, 124));
+      const node = frame ? addSprite(board, frame, size, size) : uiNode(sheep.id, board, size, size);
+      if (!frame) paintRound(node, PALETTE.cream, 20);
+      const transform = node.getComponent(UITransform);
+      transform?.setAnchorPoint(0.5, 0.2);
+      place(
+        node,
+        this.cellX(sheep.c, cell, layout.board.w),
+        this.cellY(sheep.r, cell, layout.board.h) - cell / 2 + 4,
+      );
+      const dip = sheep.dir === "R" ? 9 : sheep.dir === "L" ? -9 : 0;
+      const delay = ((sheep.r * 5 + sheep.c * 3) % 6) * 0.12;
+      const pace = session.selectedId === sheep.id ? 0.7 : 1.15;
+      const graze =
+        sheep.dir === "L" || sheep.dir === "R"
+          ? tween(node).to(pace, { angle: dip }).to(pace, { angle: 0 })
+          : tween(node).to(pace, { scale: new Vec3(1.03, 0.9, 1) }).to(pace, { scale: new Vec3(1, 1, 1) });
+      tween(node).delay(delay).repeatForever(graze).start();
       this.sheepNodes.set(sheep.id, node);
       onTap(node, () => this.onTapSheep(sheep.id));
       if (
@@ -499,8 +548,8 @@ export class GameRoot extends Component {
         const node = addSprite(board, finger, layout.cell * 0.7, layout.cell * 0.7);
         place(
           node,
-          this.cellX(target.c, layout.cell, layout.board.w) + layout.cell * 0.42,
-          this.cellY(target.r, layout.cell, layout.board.h) - layout.cell * 0.42,
+          this.cellX(target.c, layout.cell, layout.board.w) + layout.cell * 0.12,
+          this.cellY(target.r, layout.cell, layout.board.h) - layout.cell * 0.08,
         );
       }
     }
@@ -516,14 +565,17 @@ export class GameRoot extends Component {
     const grass = uiNode("grass", this.root, layout.grass.w, layout.grass.h);
     place(grass, center.x, center.y);
     paintRound(grass, PALETTE.grass, 0);
-    const tile = this.frames.get("grass_cell");
-    if (tile) {
-      const columns = Math.max(1, Math.floor(layout.grass.w / 80));
-      for (let index = 0; index < columns; index += 1) {
-        const node = addSprite(grass, tile, 72, 72);
-        place(node, -layout.grass.w / 2 + 48 + index * ((layout.grass.w - 24) / columns), 0);
-      }
-    }
+    const blooms = [
+      { x: -0.32, color: new Color(255, 236, 160, 255) },
+      { x: -0.08, color: new Color(255, 176, 196, 255) },
+      { x: 0.16, color: new Color(255, 252, 245, 255) },
+      { x: 0.36, color: new Color(255, 214, 120, 255) },
+    ];
+    blooms.forEach((bloom) => {
+      const flower = uiNode("bloom", grass, 16, 16);
+      place(flower, layout.grass.w * bloom.x, layout.grass.h * 0.08);
+      paintRound(flower, bloom.color, 8);
+    });
   }
 
   private async onTapSheep(id: string): Promise<void> {
@@ -556,16 +608,80 @@ export class GameRoot extends Component {
         if (run && sprite) sprite.spriteFrame = run;
         this.kickDust(node, result.sheep.dir);
         this.sfxOne("trot", 0.7);
-        const step = DELTA[result.sheep.dir];
-        const distance = 520;
-        await tweenTo(node, node.position.x + step.dc * distance, node.position.y - step.dr * distance, 0.34);
+        const host = this.fitRoot();
+        const layout = layoutPlay({
+          screenW: host.w,
+          screenH: host.h,
+          cols: this.level?.width ?? 1,
+          rows: this.level?.height ?? 1,
+          bannerHeight: this.bannerDesign,
+          safeBottom: wechatSafeBottomPx() * this.frameScale(),
+        });
+        await this.runHome(node, result.sheep, layout, host.w, host.h);
       }
     } finally {
-      session.setBusy(false);
       this.persist();
-      if (session.isWin()) this.showWin();
-      else this.renderPlay();
+      if (session.isWin()) {
+        session.setBusy(true);
+        this.renderPlay();
+        this.scheduleOnce(() => {
+          if (!this.session?.isWin() || this.screen !== "play") {
+            this.session?.setBusy(false);
+            return;
+          }
+          this.session.setBusy(false);
+          this.showWin();
+        }, 0.7);
+      } else {
+        session.setBusy(false);
+        this.renderPlay();
+      }
     }
+  }
+
+  private runHome(node: Node, sheep: Sheep, layout: PlayLayout, screenW: number, screenH: number): Promise<void> {
+    tween(node).stop();
+    node.angle = 0;
+    node.setScale(1, 1, 1);
+    const points = homeWaypoints({
+      dir: sheep.dir,
+      col: sheep.c,
+      row: sheep.r,
+      cell: layout.cell,
+      board: layout.board,
+      paths: layout.paths,
+      pen: layout.pen,
+    });
+    const boardCenter = rectCenter(layout.board, screenW, screenH);
+    const local = points.map(
+      (point) => new Vec3(point.x - screenW / 2 - boardCenter.x, screenH / 2 - point.y - boardCenter.y, 0),
+    );
+    const paint = (dir: Sheep["dir"]) => {
+      const frame = this.frames.get(`sheep_run_${dir}`);
+      const sprite = node.getComponent(Sprite);
+      if (frame && sprite) sprite.spriteFrame = frame;
+    };
+    const first = points[0];
+    const next = points[1];
+    if (first && next) paint(segmentDir(first, next));
+    const start = local[0];
+    if (start) node.setPosition(start);
+    return new Promise((resolve) => {
+      if (local.length < 2) {
+        resolve();
+        return;
+      }
+      let chain = tween(node);
+      for (let index = 0; index < local.length - 1; index += 1) {
+        const from = points[index]!;
+        const to = points[index + 1]!;
+        const dist = Math.hypot(to.x - from.x, to.y - from.y);
+        const dir = segmentDir(from, to);
+        const goal = local[index + 1]!;
+        chain = chain.call(() => paint(dir)).to(Math.max(0.17, dist / 240), { position: goal });
+      }
+      chain.call(() => resolve()).start();
+    });
   }
 
   private kickDust(node: Node, dir: Sheep["dir"]): void {
@@ -790,11 +906,4 @@ export class GameRoot extends Component {
   private cellY(r: number, cell: number, boardH: number): number {
     return boardH / 2 - cell / 2 - r * cell;
   }
-}
-
-function arrow(dir: Sheep["dir"]): string {
-  if (dir === "U") return "↑";
-  if (dir === "D") return "↓";
-  if (dir === "L") return "←";
-  return "→";
 }

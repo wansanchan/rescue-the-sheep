@@ -1,17 +1,22 @@
 /**
- * Portrait play layout: pen on top, toolbar under it, board centered
- * in the remaining band, grass banner slot at the bottom.
- * Buttons live in the toolbar, never in the grass.
+ * Portrait play layout: pen on top, toolbar under it, board in the band
+ * below, dirt lanes on both sides, and a grass banner slot at the bottom.
+ * Buttons live in the toolbar, never on the lanes or in the grass.
  * A failed banner keeps the empty pasture slot so the board is not pushed up.
  */
+
+import type { Dir } from "./types";
 
 export const MIN_CELL = 44;
 export const DESIGN_W = 720;
 export const DESIGN_H = 1280;
-export const EMPTY_GRASS = 168;
+/** Empty pasture under the board. Half of the previous 168px slot. */
+export const EMPTY_GRASS = 84;
+export const LANE_W = 64;
+export const TRACK_H = 32;
 
-const PREF_PEN = 118;
-const MIN_PEN = 72;
+const PREF_PEN = 202;
+const MIN_PEN = 96;
 const PREF_TOOL = 76;
 const MIN_TOOL = 56;
 const PREF_MARGIN = 16;
@@ -22,6 +27,11 @@ export interface Rect {
   y: number;
   w: number;
   h: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
 }
 
 export interface PlayLayoutInput {
@@ -39,11 +49,20 @@ export interface PlayLayoutInput {
   reserveEmptyGrass?: boolean;
 }
 
+export interface PlayPaths {
+  left: Rect;
+  right: Rect;
+  top: Rect;
+  bottom: Rect;
+}
+
 export interface PlayLayout {
   pen: Rect;
   toolbar: Rect;
   board: Rect;
   grass: Rect;
+  /** Side lanes run from the pen gates down past the board. Top and bottom tracks join them. */
+  paths: PlayPaths;
   cell: number;
   cellBelowMin: boolean;
   boardOverlapsGrass: boolean;
@@ -69,14 +88,15 @@ export function layoutPlay(input: PlayLayoutInput): PlayLayout {
 
   const attempts = [
     { pen: PREF_PEN, tool: PREF_TOOL, margin: PREF_MARGIN },
+    { pen: 156, tool: MIN_TOOL, margin: MIN_MARGIN },
     { pen: MIN_PEN, tool: MIN_TOOL, margin: MIN_MARGIN },
     { pen: 0, tool: MIN_TOOL, margin: MIN_MARGIN },
     { pen: 0, tool: 0, margin: MIN_MARGIN },
   ];
-  let packed = squeeze(input, attempts[0]!, grass);
+  let packed = pack(input, attempts[0]!, grass);
   for (const attempt of attempts.slice(1)) {
     if (packed.cell >= MIN_CELL) break;
-    packed = squeeze(input, attempt!, grass);
+    packed = pack(input, attempt!, grass);
   }
 
   return {
@@ -84,6 +104,7 @@ export function layoutPlay(input: PlayLayoutInput): PlayLayout {
     toolbar: packed.toolbar,
     board: packed.board,
     grass,
+    paths: packed.paths,
     cell: packed.cell,
     cellBelowMin: packed.cell < MIN_CELL,
     boardOverlapsGrass: overlaps(packed.board, grass),
@@ -91,46 +112,119 @@ export function layoutPlay(input: PlayLayoutInput): PlayLayout {
   };
 }
 
-function squeeze(
+/** Wide screens keep a full lane. Narrow screens keep the cells readable. */
+function laneWidth(screenW: number, margin: number, cols: number): number {
+  const budget = Math.max(1, screenW - margin * 2);
+  const laneRoom = Math.floor((budget - Math.min(36, Math.floor(budget / cols)) * cols) / 2);
+  return Math.max(28, Math.min(LANE_W, laneRoom));
+}
+
+function pack(
   input: PlayLayoutInput,
   chrome: { pen: number; tool: number; margin: number },
   grass: Rect,
-): { pen: Rect; toolbar: Rect; board: Rect; cell: number } {
+): { pen: Rect; toolbar: Rect; board: Rect; paths: PlayPaths; cell: number } {
   let penH = chrome.pen;
   let toolH = chrome.tool;
-  if (penH + toolH > grass.y) {
-    const overflow = penH + toolH - grass.y;
-    const toolCut = Math.min(toolH, overflow);
-    toolH -= toolCut;
-    penH = Math.max(0, penH - (overflow - toolCut));
+  const overhead = penH + toolH + TRACK_H * 2;
+  if (overhead > grass.y) {
+    let overflow = overhead - grass.y;
+    const penCut = Math.min(penH, overflow);
+    penH -= penCut;
+    overflow -= penCut;
+    toolH = Math.max(0, toolH - overflow);
   }
-  const bandTop = penH + toolH;
-  const bandH = Math.max(0, grass.y - bandTop);
-  const innerW = Math.max(1, input.screenW - chrome.margin * 2);
-  const gap = Math.min(MIN_MARGIN, bandH);
-  const raw = Math.floor(Math.min(innerW / input.cols, (bandH - gap) / input.rows));
+  const bandH = Math.max(0, grass.y - penH - toolH - TRACK_H * 2);
+  const lane = laneWidth(input.screenW, chrome.margin, input.cols);
+  const innerW = Math.max(1, input.screenW - chrome.margin * 2 - lane * 2);
+  const raw = Math.floor(Math.min(innerW / input.cols, bandH / Math.max(1, input.rows)));
   const cell = Number.isFinite(raw) && raw > 0 ? raw : 0;
   const boardW = cell * input.cols;
   const boardH = cell * input.rows;
-  const boardX = Math.floor((input.screenW - boardW) / 2);
-  const free = Math.max(0, bandH - boardH);
-  const board: Rect = {
-    x: boardX,
-    y: bandTop + Math.floor(free / 2),
-    w: boardW,
-    h: boardH,
-  };
+  const groupW = boardW + lane * 2;
+  const groupX = Math.floor((input.screenW - groupW) / 2);
+  const boardX = groupX + lane;
+  const stackH = TRACK_H * 2 + boardH;
+  const bandTop = penH + toolH;
+  const free = Math.max(0, grass.y - bandTop - stackH);
+  const topY = bandTop + Math.floor(free / 2);
+  const boardY = topY + TRACK_H;
+  const bottomY = boardY + boardH;
+  const laneH = Math.max(0, bottomY + TRACK_H - penH);
   return {
     pen: { x: chrome.margin, y: 0, w: Math.max(0, input.screenW - chrome.margin * 2), h: penH },
-    toolbar: {
-      x: chrome.margin,
-      y: penH,
-      w: Math.max(0, input.screenW - chrome.margin * 2),
-      h: toolH,
-    },
-    board,
+    toolbar: { x: boardX, y: penH, w: boardW, h: toolH },
+    board: { x: boardX, y: boardY, w: boardW, h: boardH },
     cell,
+    paths: {
+      left: { x: groupX, y: penH, w: lane, h: laneH },
+      right: { x: boardX + boardW, y: penH, w: lane, h: laneH },
+      top: { x: groupX, y: topY, w: groupW, h: TRACK_H },
+      bottom: { x: groupX, y: bottomY, w: groupW, h: TRACK_H },
+    },
   };
+}
+
+/**
+ * Foot positions, in screen space, for a rescued sheep.
+ * The sheep leaves along its facing, then follows the side lane up into a gate.
+ * Every bend is a right angle so the run stays on the path.
+ */
+export function homeWaypoints(input: {
+  dir: Dir;
+  col: number;
+  row: number;
+  cell: number;
+  board: Rect;
+  paths: PlayPaths;
+  pen: Rect;
+}): Point[] {
+  const start = {
+    x: input.board.x + (input.col + 0.5) * input.cell,
+    y: input.board.y + (input.row + 1) * input.cell - 4,
+  };
+  const leftX = input.paths.left.x + input.paths.left.w / 2;
+  const rightX = input.paths.right.x + input.paths.right.w / 2;
+  const topY = input.paths.top.y + input.paths.top.h * 0.55;
+  const bottomY = input.paths.bottom.y + input.paths.bottom.h * 0.5;
+  const laneX = input.dir === "L" ? leftX : input.dir === "R" ? rightX : start.x <= input.board.x + input.board.w / 2 ? leftX : rightX;
+  const door = laneX === leftX ? 1 : -1;
+  const into = Math.min(86, Math.max(36, input.pen.h * 0.46));
+  const insideY = input.pen.y + input.pen.h - into;
+  const inside = { x: laneX + door * 26, y: insideY };
+  const raw =
+    input.dir === "U"
+      ? [start, { x: start.x, y: topY }, { x: laneX, y: topY }, { x: laneX, y: insideY }, inside]
+      : input.dir === "D"
+        ? [start, { x: start.x, y: bottomY }, { x: laneX, y: bottomY }, { x: laneX, y: insideY }, inside]
+        : [start, { x: laneX, y: start.y }, { x: laneX, y: insideY }, inside];
+  return simplify(raw);
+}
+
+export function segmentDir(from: Point, to: Point): Dir {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? "L" : "R";
+  return dy < 0 ? "U" : "D";
+}
+
+function simplify(points: Point[]): Point[] {
+  const out: Point[] = [];
+  for (const point of points) {
+    const prev = out[out.length - 1];
+    if (prev && Math.hypot(point.x - prev.x, point.y - prev.y) < 1) continue;
+    const earlier = out[out.length - 2];
+    if (prev && earlier && collinear(earlier, prev, point)) {
+      out[out.length - 1] = point;
+      continue;
+    }
+    out.push(point);
+  }
+  return out;
+}
+
+function collinear(a: Point, b: Point, c: Point): boolean {
+  return (Math.abs(a.x - b.x) < 1 && Math.abs(b.x - c.x) < 1) || (Math.abs(a.y - b.y) < 1 && Math.abs(b.y - c.y) < 1);
 }
 
 /** Top-left y-down rect to Cocos center-origin y-up position. */

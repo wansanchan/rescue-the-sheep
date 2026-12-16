@@ -17,7 +17,7 @@ export const COPY = {
   win: "小羊都回家啦",
   stuck: "好像走不通了",
   rotateTutorial: "转个方向，路就通了",
-  level1Hint: "先点箭头前面没有挡住的小羊",
+  level1Hint: "先点脸朝空地、前面没有挡住的小羊",
   tryRotate: "试试转向",
   pen: "羊圈",
   locked: "还没解锁",

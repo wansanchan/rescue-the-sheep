@@ -11,7 +11,8 @@ import {
   type InterstitialHandle,
   type WxAdFactory,
 } from "../assets/scripts/core/ads.ts";
-import { DESIGN_H, DESIGN_W, EMPTY_GRASS, MIN_CELL, layoutPlay, overlaps } from "../assets/scripts/core/layout.ts";
+import { DESIGN_H, DESIGN_W, EMPTY_GRASS, MIN_CELL, homeWaypoints, layoutPlay, overlaps } from "../assets/scripts/core/layout.ts";
+import type { Dir } from "../assets/scripts/core/types.ts";
 import { Progress, memoryStore } from "../assets/scripts/core/progress.ts";
 
 function fakeBanner(behavior: "ok" | "error" | "throw"): BannerHandle {
@@ -307,6 +308,105 @@ describe("layout", () => {
     assert.notEqual(collapsed.board.y, empty.board.y);
     assert.equal(failed.grass.h, EMPTY_GRASS);
     assert.equal(collapsed.grass.h, 0);
+    assert.ok(empty.board.y + empty.board.h <= empty.grass.y);
+  });
+
+  it("reserves half-height grass and side lanes that meet the pen", () => {
+    const layout = layoutPlay({
+      screenW: DESIGN_W,
+      screenH: DESIGN_H,
+      cols: 6,
+      rows: 6,
+      bannerHeight: 0,
+      safeBottom: 0,
+    });
+    assert.equal(layout.grass.h, 84);
+    assert.equal(EMPTY_GRASS, 84);
+    assert.ok(layout.pen.h >= 180);
+    assert.ok(layout.paths.left.x + layout.paths.left.w <= layout.board.x + 1);
+    assert.ok(layout.paths.right.x >= layout.board.x + layout.board.w - 1);
+    assert.equal(layout.paths.left.y, layout.pen.h);
+    assert.ok(layout.paths.top.y >= layout.toolbar.y + layout.toolbar.h - 1);
+    assert.ok(layout.paths.bottom.y >= layout.board.y + layout.board.h - 1);
+    assert.ok(layout.paths.bottom.y + layout.paths.bottom.h <= layout.grass.y + 1);
+    assert.equal(overlaps(layout.toolbar, layout.paths.left), false);
+    assert.equal(layout.boardOverlapsGrass, false);
+  });
+
+  it("routes every facing along the lanes into an open gate", () => {
+    const layout = layoutPlay({
+      screenW: DESIGN_W,
+      screenH: DESIGN_H,
+      cols: 5,
+      rows: 5,
+      bannerHeight: 0,
+      safeBottom: 0,
+    });
+    const dirs: Dir[] = ["U", "D", "L", "R"];
+    for (const dir of dirs) {
+      const points = homeWaypoints({
+        dir,
+        col: 2,
+        row: 2,
+        cell: layout.cell,
+        board: layout.board,
+        paths: layout.paths,
+        pen: layout.pen,
+      });
+      assert.ok(points.length >= 3, dir);
+      const end = points[points.length - 1]!;
+      assert.ok(end.y > layout.pen.y && end.y < layout.pen.y + layout.pen.h, dir);
+      for (let index = 1; index < points.length; index += 1) {
+        const from = points[index - 1]!;
+        const to = points[index]!;
+        const dx = Math.abs(from.x - to.x);
+        const dy = Math.abs(from.y - to.y);
+        assert.ok(dx < 1 || dy < 1, `${dir} bends diagonally`);
+        assert.ok(dx + dy > 1, dir);
+        assert.ok(to.x >= 0 && to.x <= DESIGN_W && to.y >= 0 && to.y <= DESIGN_H, dir);
+      }
+    }
+    const left = homeWaypoints({
+      dir: "L",
+      col: 4,
+      row: 3,
+      cell: layout.cell,
+      board: layout.board,
+      paths: layout.paths,
+      pen: layout.pen,
+    });
+    assert.ok(left[1]!.x < left[0]!.x);
+    assert.ok(Math.abs(left[1]!.x - (layout.paths.left.x + layout.paths.left.w / 2)) < 2);
+    const right = homeWaypoints({
+      dir: "R",
+      col: 0,
+      row: 1,
+      cell: layout.cell,
+      board: layout.board,
+      paths: layout.paths,
+      pen: layout.pen,
+    });
+    assert.ok(right[1]!.x > right[0]!.x);
+    const down = homeWaypoints({
+      dir: "D",
+      col: 1,
+      row: 0,
+      cell: layout.cell,
+      board: layout.board,
+      paths: layout.paths,
+      pen: layout.pen,
+    });
+    assert.ok(down.some((point) => point.y > down[0]!.y + layout.cell));
+    const up = homeWaypoints({
+      dir: "U",
+      col: 4,
+      row: 4,
+      cell: layout.cell,
+      board: layout.board,
+      paths: layout.paths,
+      pen: layout.pen,
+    });
+    assert.ok(up[1]!.y < up[0]!.y);
   });
 });
 

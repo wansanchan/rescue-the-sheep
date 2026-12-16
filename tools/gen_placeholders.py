@@ -193,7 +193,6 @@ def sheep(direction: str, state: str) -> Canvas:
     if state != "blocked":
         canvas.fill_circle(hx - 11, hy + 3, 3, BLUSH)
         canvas.fill_circle(hx + 11, hy + 3, 3, BLUSH)
-    _arrow(canvas, direction, hx, hy)
     return canvas
 
 
@@ -632,24 +631,8 @@ def hoof_trot(t: float) -> float:
 
 
 def main() -> None:
-    textures = ASSETS / "resources" / "textures"
-    for direction in "UDLR":
-        for state in ("idle", "run", "blocked", "happy"):
-            name = f"sheep_{state}_{direction}"
-            path = textures / f"{name}.png"
-            sheep(direction, state).save(path)
-            image_meta(path, uid(f"tex:{name}"), 128)
-    for name, drawer, size, border in (
-        ("obstacle_rock", rock, 128, 0),
-        ("obstacle_hay", hay, 128, 0),
-        ("pen", pen, 128, 0),
-        ("grass_cell", grass, 128, 0),
-        ("finger", finger, 128, 0),
-        ("ui_round", ui_round, 64, 16),
-    ):
-        path = textures / f"{name}.png"
-        drawer().save(path)
-        image_meta(path, uid(f"tex:{name}"), size, border)
+    # Shipping art is the illustrated PNG set under assets/resources/textures.
+    # This script no longer redraws those files.
 
     audio = ASSETS / "resources" / "audio"
     write_wav(audio / "bgm.wav", 12.0, pasture_bgm)

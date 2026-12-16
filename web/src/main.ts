@@ -8,11 +8,11 @@ import trotUrl from "../../assets/resources/audio/trot.wav";
 import whooshUrl from "../../assets/resources/audio/whoosh.wav";
 import { COPY, HEALTH_LINES, levelTitle, rotateLabel } from "../../assets/scripts/core/copy";
 import { obstacleKind, parseLevelPack } from "../../assets/scripts/core/level";
-import { layoutPlay, type Rect } from "../../assets/scripts/core/layout";
+import { homeWaypoints, layoutPlay, segmentDir, type PlayLayout, type Rect } from "../../assets/scripts/core/layout";
 import { Progress, type KeyValueStore, type ResumeState } from "../../assets/scripts/core/progress";
 import { showRotateButton } from "../../assets/scripts/core/rules";
 import { Session } from "../../assets/scripts/core/session";
-import { DELTA, type Dir, type LevelDef, type Sheep } from "../../assets/scripts/core/types";
+import type { Dir, LevelDef, Sheep } from "../../assets/scripts/core/types";
 
 const pack = parseLevelPack(levels);
 const progress = new Progress(browserStore());
@@ -40,7 +40,11 @@ let sawLeave = false;
 let sawRotate = false;
 let leaving: { id: string; dir: Dir } | null = null;
 let shaking: string | null = null;
+let turnedId: string | null = null;
 let modal: "win" | "stuck" | null = null;
+let cancelRun: (() => void) | null = null;
+let winTimer = 0;
+let celebrated = false;
 
 document.addEventListener("pointerdown", () => audio.unlock(), { once: true });
 window.addEventListener("resize", () => {
@@ -48,6 +52,13 @@ window.addEventListener("resize", () => {
 });
 
 function render(): void {
+  if (screen !== "play" && (leaving || cancelRun)) {
+    cancelRun?.();
+    cancelRun = null;
+    leaving = null;
+    window.clearTimeout(winTimer);
+    if (session) session.setBusy(false);
+  }
   app.replaceChildren();
   if (screen === "advice") drawAdvice();
   else if (screen === "title") drawTitle();
@@ -163,21 +174,25 @@ function drawPlay(): void {
   const stage = document.createElement("div");
   stage.className = "stage";
   stage.style.width = `${view.w}px`;
+  drawPaths(stage, layout);
+  const arrived = session.pen.filter((id) => id !== leaving?.id);
   const pen = region("pen", layout.pen);
   const penTitle = document.createElement("div");
   penTitle.className = "pen-title";
-  penTitle.textContent = `${levelTitle(level.id)} · ${COPY.pen} ${session.pen.length}`;
+  penTitle.textContent = `${levelTitle(level.id)} · ${COPY.pen} ${arrived.length}`;
   const faces = document.createElement("div");
   faces.className = "pen-row";
-  for (const id of session.pen.slice(-8)) {
+  const home = arrived.slice(-6);
+  home.forEach((id, index) => {
     const face = document.createElement("img");
-    face.className = "face";
+    face.className = index === home.length - 1 ? "face newest" : "face";
     face.alt = "";
     face.src = textureUrl.sheep_happy_D ?? "";
     face.title = id;
     faces.append(face);
-  }
+  });
   pen.append(penTitle, faces);
+  drawFence(pen, layout, !leaving && arrived.length === level.sheep.length && level.sheep.length > 0);
   stage.append(pen);
 
   const bar = region("toolbar", layout.toolbar);
@@ -213,19 +228,28 @@ function drawPlay(): void {
     for (let c = 0; c < level.width; c += 1) {
       const tile = document.createElement("div");
       tile.className = (r + c) % 2 === 0 ? "cell" : "cell alt";
+      if ((r + c) % 5 === 0) tile.classList.add("bloom");
+      if (textureUrl.grass_cell) {
+        tile.style.backgroundImage = `url("${textureUrl.grass_cell}")`;
+      }
       place(tile, {
-        x: c * cell + 3,
-        y: r * cell + 3,
-        w: cell - 6,
-        h: cell - 6,
+        x: c * cell + 4,
+        y: r * cell + 4,
+        w: cell - 8,
+        h: cell - 8,
       });
       board.append(tile);
     }
   }
   for (const obstacle of level.obstacles) {
     const node = document.createElement("div");
-    node.className = obstacleKind(obstacle) === "hay" ? "hay" : "rock";
-    place(node, cellBox(obstacle.c, obstacle.r, cell, 10));
+    const kind = obstacleKind(obstacle);
+    node.className = `obstacle ${kind}`;
+    const picture = document.createElement("img");
+    picture.alt = "";
+    picture.src = textureUrl[kind === "hay" ? "obstacle_hay" : "obstacle_rock"] ?? "";
+    node.append(picture);
+    place(node, cellBox(obstacle.c, obstacle.r, cell, 6));
     board.append(node);
   }
   for (const sheep of session.sheep) {
@@ -237,32 +261,23 @@ function drawPlay(): void {
       ? { ...ghost, dir: leaving.dir }
       : { id: leaving.id, r: 0, c: 0, dir: leaving.dir };
     const node = sheepButton(current, cell, true);
-    node.classList.add("leaving");
-    board.append(node);
-    const box = cellBox(current.c, current.r, cell, 8);
-    for (let puffIndex = 0; puffIndex < 6; puffIndex += 1) {
+    node.classList.add("leaving", "run-home");
+    const local = sheepBox(current.c, current.r, cell);
+    place(node, { x: layout.board.x + local.x, y: layout.board.y + local.y, w: local.w, h: local.h });
+    stage.append(node);
+    const foot = {
+      x: layout.board.x + local.x + local.w / 2,
+      y: layout.board.y + local.y + local.h,
+    };
+    for (let puffIndex = 0; puffIndex < 5; puffIndex += 1) {
       const puff = document.createElement("span");
       puff.className = `dust dir-${current.dir}`;
-      puff.style.left = `${box.x + box.w / 2 - 8 + (puffIndex % 2 === 0 ? -6 : 8)}px`;
-      puff.style.top = `${box.y + box.h / 2 + (puffIndex % 3) * 4}px`;
+      puff.style.left = `${foot.x - 8 + (puffIndex % 2 === 0 ? -8 : 8)}px`;
+      puff.style.top = `${foot.y - 10}px`;
       puff.style.animationDelay = `${puffIndex * 40}ms`;
-      board.append(puff);
+      stage.append(puff);
     }
-    requestAnimationFrame(() => node.classList.add("go"));
-    const finish = () => {
-      if (!leaving || leaving.id !== current.id) return;
-      leaving = null;
-      if (session) session.setBusy(false);
-      if (session?.isWin()) {
-        modal = "win";
-        progress.onWin(level!.id, pack.levels.length);
-        audio.success();
-      }
-      persist();
-      render();
-    };
-    node.addEventListener("transitionend", finish, { once: true });
-    window.setTimeout(finish, 420);
+    runHome(node, current, layout, cell);
   }
   if (
     session.selectedId &&
@@ -275,7 +290,7 @@ function drawPlay(): void {
       chip.className = "chip";
       chip.textContent = "转";
       chip.setAttribute("aria-label", rotateLabel(session.rotatesLeft));
-      const box = cellBox(selected.c, selected.r, cell, 8);
+      const box = sheepBox(selected.c, selected.r, cell);
       chip.style.left = `${layout.board.x + box.x + box.w - 18}px`;
       chip.style.top = `${layout.board.y + box.y - 10}px`;
       chip.addEventListener("click", (event) => {
@@ -296,15 +311,23 @@ function drawPlay(): void {
     const hint = document.createElement("div");
     hint.className = "hint";
     hint.textContent = COPY.level1Hint;
-    hint.style.top = `${Math.min(layout.board.y + layout.board.h + 8, layout.grass.y - 28)}px`;
+    const below = layout.board.y + layout.board.h;
+    const room = Math.max(0, layout.grass.y - below);
+    hint.style.top = `${below + Math.max(4, (room - 32) / 2)}px`;
     stage.append(hint);
     const target = session.sheep.find((sheep) => session?.canLeave(sheep.id));
     if (target) {
-      const finger = document.createElement("div");
+      const finger = document.createElement("img");
       finger.className = "finger";
-      const box = cellBox(target.c, target.r, cell, 8);
-      finger.style.left = `${layout.board.x + box.x + box.w - 8}px`;
-      finger.style.top = `${layout.board.y + box.y + box.h - 10}px`;
+      finger.alt = "";
+      finger.src = textureUrl.finger ?? "";
+      const box = sheepBox(target.c, target.r, cell);
+      const size = Math.min(68, cell * 0.7);
+      finger.style.width = `${size}px`;
+      finger.style.height = `${size}px`;
+      // The fingertip sits at the lower-right of the picture, on the sheep.
+      finger.style.left = `${layout.board.x + box.x + box.w * 0.55 - size * 0.78}px`;
+      finger.style.top = `${layout.board.y + box.y + box.h * 0.48 - size * 0.82}px`;
       stage.append(finger);
     }
   }
@@ -333,14 +356,15 @@ function sheepButton(sheep: Sheep, cell: number, ghost: boolean): HTMLButtonElem
   button.className = `sheep dir-${sheep.dir}`;
   if (!ghost && session?.selectedId === sheep.id) button.classList.add("selected");
   if (!ghost && shaking === sheep.id) button.classList.add("shake");
+  if (!ghost && turnedId === sheep.id) button.classList.add("turned");
   const state = ghost ? "run" : shaking === sheep.id ? "blocked" : "idle";
   const picture = document.createElement("img");
   picture.alt = "";
   picture.src = textureUrl[`sheep_${state}_${sheep.dir}`] ?? textureUrl[`sheep_idle_${sheep.dir}`] ?? "";
+  picture.style.animationDelay = `${((sheep.r * 5 + sheep.c * 3) % 8) * 0.12}s`;
   button.append(picture);
-  button.setAttribute("aria-label", `${sheep.id} ${arrowFor(sheep.dir)}`);
-  const box = cellBox(sheep.c, sheep.r, cell, 8);
-  place(button, box);
+  button.setAttribute("aria-label", `${sheep.id} ${facing(sheep.dir)}`);
+  place(button, sheepBox(sheep.c, sheep.r, cell));
   if (!ghost) {
     button.addEventListener("click", () => onTap(sheep.id));
   }
@@ -407,9 +431,14 @@ function onRotate(): void {
   const result = session.rotate();
   if (!result.ok) return;
   sawRotate = true;
+  turnedId = session.selectedId;
   audio.whoosh();
   persist();
   render();
+  const spun = turnedId;
+  window.setTimeout(() => {
+    if (turnedId === spun) turnedId = null;
+  }, 320);
 }
 
 function onUndo(): void {
@@ -421,11 +450,15 @@ function onUndo(): void {
 
 function onReset(): void {
   if (!session || session.busy) return;
+  cancelRun?.();
+  cancelRun = null;
+  window.clearTimeout(winTimer);
   session.reset();
   sawLeave = false;
   sawRotate = false;
   leaving = null;
   modal = null;
+  celebrated = false;
   persist();
   render();
 }
@@ -446,6 +479,9 @@ function playLevel(id: number, resume?: ResumeState): void {
     render();
     return;
   }
+  cancelRun?.();
+  cancelRun = null;
+  window.clearTimeout(winTimer);
   level = next;
   session = new Session(next);
   sawLeave = false;
@@ -453,6 +489,7 @@ function playLevel(id: number, resume?: ResumeState): void {
   leaving = null;
   modal = null;
   shaking = null;
+  celebrated = false;
   if (resume && resumeFits(next, resume)) {
     session.restore(
       { sheep: resume.sheep, rotatesLeft: resume.rotatesLeft, pen: resume.pen },
@@ -530,6 +567,169 @@ function cellBox(c: number, r: number, cell: number, inset: number): Rect {
   return { x: c * cell + inset / 2, y: r * cell + inset / 2, w: cell - inset, h: cell - inset };
 }
 
+/** Sheep button whose bottom edge is the feet, sitting on the grass tile. */
+function sheepBox(c: number, r: number, cell: number): Rect {
+  const size = Math.round(Math.min(cell * 0.92, 112));
+  return {
+    x: c * cell + (cell - size) / 2,
+    y: (r + 1) * cell - size - 4,
+    w: size,
+    h: size,
+  };
+}
+
+function drawPaths(stage: HTMLElement, layout: PlayLayout): void {
+  const legs: Array<[string, Rect]> = [
+    ["left", layout.paths.left],
+    ["right", layout.paths.right],
+    ["top", layout.paths.top],
+    ["bottom", layout.paths.bottom],
+  ];
+  for (const [name, rect] of legs) {
+    const lane = region("lane", rect);
+    lane.classList.add(`leg-${name}`);
+    lane.setAttribute("aria-hidden", "true");
+    stage.append(lane);
+  }
+}
+
+function drawFence(pen: HTMLElement, layout: PlayLayout, closed: boolean): void {
+  const row = document.createElement("div");
+  row.className = "fence-row";
+  const railH = Math.max(52, Math.round(layout.pen.h * 0.4));
+  row.style.height = `${railH}px`;
+  pen.style.paddingBottom = `${Math.max(36, railH - 14)}px`;
+  const panelW = railH * 0.72;
+  const step = panelW * 0.78;
+  const foot = 367 / 512;
+  const draw = panelW / foot;
+  const leftGate = layout.paths.left.x + layout.paths.left.w / 2 - layout.pen.x;
+  const rightGate = layout.paths.right.x + layout.paths.right.w / 2 - layout.pen.x;
+  const gateW = layout.paths.left.w * 0.9;
+  const holeAt = (center: number) =>
+    Math.abs(center - leftGate) < step * 0.48 || Math.abs(center - rightGate) < step * 0.48;
+  if (!closed) {
+    for (const gate of [leftGate, rightGate]) {
+      const mouth = document.createElement("div");
+      mouth.className = "gate-mouth";
+      mouth.style.left = `${gate - gateW / 2}px`;
+      mouth.style.width = `${gateW}px`;
+      row.append(mouth);
+    }
+  }
+  for (let x = -panelW * 0.35; x < layout.pen.w - panelW * 0.2; x += step) {
+    const center = x + panelW / 2;
+    const hole = holeAt(center);
+    if (hole && !closed) continue;
+    const img = document.createElement("img");
+    img.className = hole ? "fence-panel shut" : "fence-panel";
+    img.alt = "";
+    img.src = textureUrl.pen ?? "";
+    img.style.left = `${center - draw / 2}px`;
+    img.style.width = `${draw}px`;
+    img.style.height = `${draw}px`;
+    img.style.bottom = `${-(1 - foot) * draw}px`;
+    row.append(img);
+  }
+  pen.append(row);
+}
+
+function runHome(node: HTMLButtonElement, sheep: Sheep, layout: PlayLayout, cell: number): void {
+  const points = homeWaypoints({
+    dir: sheep.dir,
+    col: sheep.c,
+    row: sheep.r,
+    cell,
+    board: layout.board,
+    paths: layout.paths,
+    pen: layout.pen,
+  });
+  const box = sheepBox(sheep.c, sheep.r, cell);
+  let seg = 0;
+  let segStart = performance.now();
+  let frame = 0;
+  const speed = 240;
+
+  const applyDir = (dir: Dir) => {
+    node.className = `sheep dir-${dir} leaving run-home`;
+    const picture = node.querySelector("img");
+    if (picture instanceof HTMLImageElement) {
+      picture.src = textureUrl[`sheep_run_${dir}`] ?? picture.src;
+    }
+  };
+
+  const placeFoot = (x: number, y: number) => {
+    node.style.left = `${x - box.w / 2}px`;
+    node.style.top = `${y - box.h}px`;
+    node.style.width = `${box.w}px`;
+    node.style.height = `${box.h}px`;
+  };
+
+  applyDir(points.length > 1 ? segmentDir(points[0]!, points[1]!) : sheep.dir);
+  const first = points[0];
+  if (first) placeFoot(first.x, first.y);
+
+  const finish = () => {
+    if (!leaving || leaving.id !== sheep.id) return;
+    cancelRun?.();
+    cancelRun = null;
+    leaving = null;
+    const won = Boolean(session?.isWin());
+    if (won && level && !celebrated) {
+      celebrated = true;
+      progress.onWin(level.id, pack.levels.length);
+      audio.success();
+      if (session) session.setBusy(true);
+      persist();
+      render();
+      winTimer = window.setTimeout(() => {
+        if (!session?.isWin() || screen !== "play") return;
+        session.setBusy(false);
+        modal = "win";
+        render();
+      }, 680);
+      return;
+    }
+    if (session) session.setBusy(false);
+    persist();
+    render();
+  };
+
+  const tick = (now: number) => {
+    if (!leaving || leaving.id !== sheep.id || screen !== "play" || !node.isConnected) {
+      if (session && leaving?.id === sheep.id) session.setBusy(false);
+      leaving = null;
+      cancelRun = null;
+      return;
+    }
+    if (seg >= points.length - 1) {
+      finish();
+      return;
+    }
+    const from = points[seg]!;
+    const to = points[seg + 1]!;
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    const dur = Math.max(170, (dist / speed) * 1000);
+    const t = Math.min(1, (now - segStart) / dur);
+    placeFoot(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+    if (t < 1) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    seg += 1;
+    segStart = now;
+    if (seg >= points.length - 1) {
+      finish();
+      return;
+    }
+    applyDir(segmentDir(points[seg]!, points[seg + 1]!));
+    frame = requestAnimationFrame(tick);
+  };
+
+  cancelRun = () => cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(tick);
+}
+
 function region(className: string, rect: Rect): HTMLElement {
   const node = document.createElement("div");
   node.className = `panel ${className}`;
@@ -586,8 +786,8 @@ function action(label: string, className: string, run: () => void): HTMLButtonEl
   return button;
 }
 
-function arrowFor(dir: Dir): string {
-  return DELTA[dir] ? { U: "↑", D: "↓", L: "←", R: "→" }[dir] : "·";
+function facing(dir: Dir): string {
+  return { U: "朝上", D: "朝下", L: "朝左", R: "朝右" }[dir];
 }
 
 function browserStore(): KeyValueStore {
