@@ -96,7 +96,11 @@ export function layoutPlay(input: PlayLayoutInput): PlayLayout {
   let packed = pack(input, attempts[0]!, grass);
   for (const attempt of attempts.slice(1)) {
     if (packed.cell >= MIN_CELL) break;
-    packed = pack(input, attempt!, grass);
+    const next = pack(input, attempt!, grass);
+    // Width, not height, limits a phone. Cutting the pen further would
+    // hide the fold without growing the cells, so stop there.
+    if (next.cell <= packed.cell) break;
+    packed = next;
   }
 
   return {
@@ -112,11 +116,16 @@ export function layoutPlay(input: PlayLayoutInput): PlayLayout {
   };
 }
 
-/** Wide screens keep a full lane. Narrow screens keep the cells readable. */
+/**
+ * Wide screens keep a full lane. Narrow phones slim the lane so a 9×9
+ * cell stays as large as the width allows. 720-wide layout is unchanged.
+ */
 function laneWidth(screenW: number, margin: number, cols: number): number {
   const budget = Math.max(1, screenW - margin * 2);
-  const laneRoom = Math.floor((budget - Math.min(36, Math.floor(budget / cols)) * cols) / 2);
-  return Math.max(28, Math.min(LANE_W, laneRoom));
+  const floorLane = screenW < 520 ? 14 : 28;
+  const targetCell = Math.min(36, Math.max(1, Math.floor(budget / cols)));
+  const laneRoom = Math.floor((budget - targetCell * cols) / 2);
+  return Math.max(floorLane, Math.min(LANE_W, Math.max(0, laneRoom)));
 }
 
 function pack(
@@ -157,10 +166,14 @@ function pack(
     board: { x: boardX, y: boardY, w: boardW, h: boardH },
     cell,
     paths: {
+      // Side lanes own the four corners. Crossbars stop at the lane edges,
+      // so the four rects share borders and never cover the same pixels.
+      // Drawing each one as its own bordered round-rect used to stack two
+      // roads on top of each other at every corner.
       left: { x: groupX, y: penH, w: lane, h: laneH },
       right: { x: boardX + boardW, y: penH, w: lane, h: laneH },
-      top: { x: groupX, y: topY, w: groupW, h: TRACK_H },
-      bottom: { x: groupX, y: bottomY, w: groupW, h: TRACK_H },
+      top: { x: boardX, y: topY, w: boardW, h: TRACK_H },
+      bottom: { x: boardX, y: bottomY, w: boardW, h: TRACK_H },
     },
   };
 }
@@ -225,6 +238,94 @@ function simplify(points: Point[]): Point[] {
 
 function collinear(a: Point, b: Point, c: Point): boolean {
   return (Math.abs(a.x - b.x) < 1 && Math.abs(b.x - c.x) < 1) || (Math.abs(a.y - b.y) < 1 && Math.abs(b.y - c.y) < 1);
+}
+
+/** Outer silhouette of the lane union, y-down. Pair with roadHole so the board stays open. */
+export function roadOutline(paths: PlayPaths): Point[] {
+  const left = paths.left;
+  const right = paths.right;
+  const top = paths.top;
+  const bottom = paths.bottom;
+  const x0 = left.x;
+  const x1 = top.x;
+  const x2 = top.x + top.w;
+  const x3 = right.x + right.w;
+  const y0 = Math.min(left.y, right.y);
+  const y1 = top.y;
+  const y4 = bottom.y + bottom.h;
+  return [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x2, y: y1 },
+    { x: x2, y: y0 },
+    { x: x3, y: y0 },
+    { x: x3, y: y4 },
+    { x: x0, y: y4 },
+  ];
+}
+
+/** The board-shaped hole inside the road outline. */
+export function roadHole(paths: PlayPaths): Point[] {
+  const top = paths.top;
+  const bottom = paths.bottom;
+  return [
+    { x: top.x, y: top.y + top.h },
+    { x: top.x + top.w, y: top.y + top.h },
+    { x: top.x + top.w, y: bottom.y },
+    { x: top.x, y: bottom.y },
+  ];
+}
+
+export interface RoadPebble {
+  x: number;
+  y: number;
+  r: number;
+  light: boolean;
+}
+
+/** Edge pebbles and corner posts. They sit on the dirt, never on a second stroke. */
+export function roadDecor(paths: PlayPaths): { pebbles: RoadPebble[]; posts: Point[] } {
+  const pebbles: RoadPebble[] = [];
+  const bands: Array<{ rect: Rect; vertical: boolean }> = [
+    { rect: paths.left, vertical: true },
+    { rect: paths.right, vertical: true },
+    { rect: paths.top, vertical: false },
+    { rect: paths.bottom, vertical: false },
+  ];
+  for (const band of bands) {
+    const rect = band.rect;
+    if (rect.w < 10 || rect.h < 10) continue;
+    if (band.vertical) {
+      const inset = Math.min(7, rect.w * 0.3);
+      const xs = rect.w < 22 ? [rect.x + rect.w / 2] : [rect.x + inset, rect.x + rect.w - inset];
+      for (const x of xs) {
+        for (let y = rect.y + 16; y < rect.y + rect.h - 12; y += 20) {
+          const wobble = ((Math.round(y) * 13) % 5) - 2;
+          pebbles.push({ x: x + wobble * 0.35, y, r: 2.8 + ((Math.round(y) + Math.round(x)) % 3) * 0.45, light: Math.round(y) % 2 === 0 });
+        }
+      }
+    } else {
+      const inset = Math.min(6, rect.h * 0.3);
+      const ys = rect.h < 20 ? [rect.y + rect.h / 2] : [rect.y + inset, rect.y + rect.h - inset];
+      for (const y of ys) {
+        for (let x = rect.x + 16; x < rect.x + rect.w - 12; x += 22) {
+          const wobble = ((Math.round(x) * 17) % 5) - 2;
+          pebbles.push({ x, y: y + wobble * 0.35, r: 2.6 + (Math.round(x) % 3) * 0.4, light: Math.round(x) % 2 === 0 });
+        }
+      }
+    }
+  }
+  const left = paths.left;
+  const right = paths.right;
+  const bottom = paths.bottom;
+  const posts: Point[] = [
+    { x: left.x + 3, y: bottom.y + bottom.h - 5 },
+    { x: right.x + right.w - 3, y: bottom.y + bottom.h - 5 },
+    { x: left.x + 3, y: left.y + 8 },
+    { x: right.x + right.w - 3, y: right.y + 8 },
+  ];
+  return { pebbles, posts };
 }
 
 /** Top-left y-down rect to Cocos center-origin y-up position. */

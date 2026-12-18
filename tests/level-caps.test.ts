@@ -104,4 +104,31 @@ describe("cap checks", () => {
       assert.ok(level.width <= 9 && level.height <= 9);
     }
   });
+
+  it("grows from 3×3 to 9×9 and from 3 sheep to 30", () => {
+    const raw = JSON.parse(
+      readFileSync(new URL("../assets/resources/levels/levels.json", import.meta.url), "utf8"),
+    );
+    const pack = parseLevelPack(raw);
+    for (const size of [3, 4, 5, 6, 7, 8, 9]) {
+      assert.ok(
+        pack.levels.some((level) => level.width === size && level.height === size),
+        `missing ${size}×${size}`,
+      );
+    }
+    const last = pack.levels[pack.levels.length - 1]!;
+    assert.equal(last.width, 9);
+    assert.equal(last.height, 9);
+    assert.equal(last.sheep.length, 30);
+    let sheep = 0;
+    let size = 0;
+    for (const level of pack.levels) {
+      assert.equal(level.width, level.height);
+      assert.ok(level.sheep.length >= sheep, `level ${level.id} sheep went backwards`);
+      assert.ok(level.width >= size, `level ${level.id} board shrank`);
+      sheep = level.sheep.length;
+      size = level.width;
+    }
+    assert.ok(pack.levels.filter((level) => level.width === 9).every((level) => level.sheep.length >= 28));
+  });
 });

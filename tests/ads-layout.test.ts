@@ -331,6 +331,47 @@ describe("layout", () => {
     assert.ok(layout.paths.bottom.y + layout.paths.bottom.h <= layout.grass.y + 1);
     assert.equal(overlaps(layout.toolbar, layout.paths.left), false);
     assert.equal(layout.boardOverlapsGrass, false);
+    const bands = [layout.paths.left, layout.paths.right, layout.paths.top, layout.paths.bottom];
+    for (let i = 0; i < bands.length; i += 1) {
+      for (let j = i + 1; j < bands.length; j += 1) {
+        assert.equal(overlaps(bands[i]!, bands[j]!), false);
+      }
+    }
+  });
+
+  it("fits a 9×9 board on portrait phones without hiding the pen", () => {
+    for (const [screenW, screenH] of [
+      [360, 640],
+      [375, 667],
+      [390, 844],
+      [430, 932],
+    ] as const) {
+      const layout = layoutPlay({
+        screenW,
+        screenH,
+        cols: 9,
+        rows: 9,
+        bannerHeight: 0,
+        safeBottom: 0,
+      });
+      assert.equal(layout.boardOverlapsGrass, false, `${screenW}x${screenH}`);
+      assert.equal(layout.buttonsInGrass, false, `${screenW}x${screenH}`);
+      assert.ok(layout.pen.h >= 72, `${screenW}x${screenH} pen`);
+      assert.ok(layout.toolbar.h >= 48, `${screenW}x${screenH} toolbar`);
+      assert.ok(layout.cell >= 32, `${screenW}x${screenH} cell`);
+      assert.ok(layout.board.y + layout.board.h <= layout.grass.y);
+      assert.ok(layout.board.x >= 0 && layout.board.x + layout.board.w <= screenW);
+      const bands = [layout.paths.left, layout.paths.right, layout.paths.top, layout.paths.bottom];
+      for (let i = 0; i < bands.length; i += 1) {
+        const band = bands[i]!;
+        assert.ok(band.x >= -0.01 && band.y >= -0.01);
+        assert.ok(band.x + band.w <= screenW + 0.01);
+        assert.ok(band.y + band.h <= layout.grass.y + 0.01);
+        for (let j = i + 1; j < bands.length; j += 1) {
+          assert.equal(overlaps(band, bands[j]!), false);
+        }
+      }
+    }
   });
 
   it("routes every facing along the lanes into an open gate", () => {
