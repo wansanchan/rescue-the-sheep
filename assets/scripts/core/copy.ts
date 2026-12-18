@@ -25,9 +25,7 @@ export const COPY = {
   on: "开",
   off: "关",
   healthTitle: "《健康游戏忠告》",
-  enter: "点击进入",
-  ageMark: "8+",
-  ageSelf: "自评 8+",
+  ageLine: "适合3岁以上儿童游玩",
 } as const;
 
 /** Official four-line health notice. Keep the wording exact. */
@@ -42,25 +40,24 @@ export function rotateLabel(left: number): string {
   return `转向 ×${left}`;
 }
 
-/** Picture buttons. The words stay in COPY for labels a screen reader can say. */
+/** Picture-button names. Words stay in COPY for screen readers. Drawn as custom icons, never emoji. */
 export const ICON = {
-  start: "▶️",
-  continue: "⏩",
-  settings: "⚙️",
-  musicOn: "🎵",
-  musicOff: "🔇",
-  sfxOn: "🔔",
-  sfxOff: "🔕",
-  back: "⬅️",
-  home: "🏠",
-  undo: "↩️",
-  reset: "🔄",
-  rotate: "🔃",
-  next: "➡️",
-  replay: "🔁",
-  enter: "▶️",
-  soundOn: "🔊",
-  soundOff: "🔇",
+  start: "play",
+  continue: "forward",
+  settings: "settings",
+  musicOn: "music",
+  musicOff: "music-off",
+  sfxOn: "bell",
+  sfxOff: "bell-off",
+  back: "back",
+  home: "home",
+  undo: "undo",
+  reset: "reset",
+  rotate: "rotate",
+  next: "next",
+  replay: "replay",
+  soundOn: "sound",
+  soundOff: "sound-off",
 } as const;
 
 export function levelTitle(id: number): string {

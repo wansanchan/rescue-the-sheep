@@ -8,6 +8,7 @@ import tapUrl from "../../assets/resources/audio/tap.wav";
 import trotUrl from "../../assets/resources/audio/trot.wav";
 import whooshUrl from "../../assets/resources/audio/whoosh.wav";
 import { COPY, HEALTH_LINES, ICON, levelTitle, rotateLabel } from "../../assets/scripts/core/copy";
+import { iconSvg, toneForIcon } from "../../assets/scripts/core/icons";
 import { obstacleKind, parseLevelPack } from "../../assets/scripts/core/level";
 import { homeWaypoints, layoutPlay, roadDecor, roadOutline, segmentDir, type PlayLayout, type Point, type Rect } from "../../assets/scripts/core/layout";
 import { textureKey } from "../../assets/scripts/core/pose";
@@ -60,7 +61,7 @@ declare global {
 const debugOn = new URLSearchParams(location.search).has("debug");
 if (debugOn) window.__sheep = { travel: [], marks: [], frames: [], peak: 0 };
 
-type Screen = "advice" | "title" | "select" | "play" | "settings";
+type Screen = "title" | "select" | "play" | "settings";
 
 interface SheepWidget {
   id: string;
@@ -107,7 +108,7 @@ const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("missing #app");
 
 let audio: PastureAudio;
-let screen: Screen = "advice";
+let screen: Screen = "title";
 let session: Session | null = null;
 let level: LevelDef | null = null;
 let sawLeave = false;
@@ -299,8 +300,7 @@ function render(): void {
   if (screen !== "play") {
     teardownPlay();
     app!.replaceChildren();
-    if (screen === "advice") drawAdvice();
-    else if (screen === "title") drawTitle();
+    if (screen === "title") drawTitle();
     else if (screen === "select") drawSelect();
     else drawSettings();
   } else {
@@ -309,43 +309,23 @@ function render(): void {
   audio.sync(progress.load());
 }
 
-function drawAdvice(): void {
-  const page = document.createElement("div");
-  page.className = "advice";
-  page.append(ageBadge(COPY.ageMark), heading(COPY.healthTitle));
-  for (const line of HEALTH_LINES) {
-    const row = document.createElement("p");
-    row.textContent = line;
-    page.append(row);
-  }
-  const note = document.createElement("div");
-  note.className = "age-pill";
-  note.textContent = COPY.ageSelf;
-  page.append(note, action(ICON.enter, "primary", () => {
-    screen = "title";
-    render();
-  }, COPY.enter));
-  app!.append(page);
-}
-
 function drawTitle(): void {
   const data = progress.load();
-  const page = column();
-  const badge = document.createElement("div");
-  badge.className = "age-pill";
-  badge.textContent = COPY.ageSelf;
-  page.append(hero(), heading(COPY.title), badge);
+  const page = column("home");
+  const main = document.createElement("div");
+  main.className = "title-main";
   const stack = document.createElement("div");
   stack.className = "stack";
-  stack.append(action(ICON.start, "primary", () => openSelect(), COPY.start));
+  stack.append(action(ICON.start, "", () => openSelect(), COPY.start, { hero: true }));
   if (data.resume || data.unlockedLevel > 1 || data.clearCount > 0) {
-    stack.append(action(ICON.continue, "primary blue", () => continueGame(), COPY.continue));
+    stack.append(action(ICON.continue, "", () => continueGame(), COPY.continue));
   }
   stack.append(action(ICON.settings, "", () => {
     screen = "settings";
     render();
   }, COPY.settings));
-  page.append(stack);
+  main.append(hero(), heading(COPY.title), stack);
+  page.append(main, healthFooter());
   app!.append(page);
 }
 
@@ -360,14 +340,14 @@ function drawSettings(): void {
     next.musicOn = !next.musicOn;
     progress.save(next);
     render();
-  }, `${COPY.music} ${data.musicOn ? COPY.on : COPY.off}`));
+  }, `${COPY.music} ${data.musicOn ? COPY.on : COPY.off}`, { muted: !data.musicOn }));
   stack.append(action(data.sfxOn ? ICON.sfxOn : ICON.sfxOff, "", () => {
     const next = progress.load();
     next.sfxOn = !next.sfxOn;
     progress.save(next);
     render();
-  }, `${COPY.sfx} ${data.sfxOn ? COPY.on : COPY.off}`));
-  stack.append(action(ICON.back, "blue", () => {
+  }, `${COPY.sfx} ${data.sfxOn ? COPY.on : COPY.off}`, { muted: !data.sfxOn }));
+  stack.append(action(ICON.back, "", () => {
     screen = "title";
     render();
   }, COPY.back));
@@ -391,6 +371,7 @@ function drawSelect(): void {
     const unlocked = progress.isUnlocked(item.id);
     const button = document.createElement("button");
     button.type = "button";
+    button.className = "kid tone-sun";
     button.textContent = unlocked ? String(item.id) : "·";
     button.disabled = !unlocked;
     button.setAttribute("aria-label", unlocked ? levelTitle(item.id) : `${levelTitle(item.id)} ${COPY.locked}`);
@@ -499,8 +480,8 @@ function mountShell(view: { w: number; h: number; top: number }): void {
   finger.hidden = true;
   const chip = document.createElement("button");
   chip.type = "button";
-  chip.className = "chip";
-  chip.textContent = ICON.rotate;
+  chip.className = "chip kid tone-sun";
+  chip.innerHTML = iconSvg(ICON.rotate);
   chip.setAttribute("aria-label", COPY.tryRotate);
   chip.hidden = true;
   chip.addEventListener("click", (event) => {
@@ -766,28 +747,26 @@ function syncToolbar(): void {
   const bar = document.createElement("div");
   bar.className = "panel toolbar";
   place(bar, layout.toolbar);
-  const buttons: Array<{ icon: string; label: string; className: string; count?: number; run: () => void }> = [
-    { icon: ICON.undo, label: COPY.undo, className: "", run: onUndo },
-    { icon: ICON.reset, label: COPY.reset, className: "", run: onReset },
+  const buttons: Array<{ icon: string; label: string; count?: number; muted?: boolean; run: () => void }> = [
+    { icon: ICON.undo, label: COPY.undo, run: onUndo },
+    { icon: ICON.reset, label: COPY.reset, run: onReset },
   ];
-  if (rotate) buttons.push({ icon: ICON.rotate, label: rotateLabel(session.rotatesLeft), className: "primary", count: session.rotatesLeft, run: onRotate });
+  if (rotate) buttons.push({ icon: ICON.rotate, label: rotateLabel(session.rotatesLeft), count: session.rotatesLeft, run: onRotate });
   buttons.push(
-    { icon: ICON.back, label: COPY.back, className: "quiet", run: () => { screen = "select"; render(); } },
-    { icon: muted ? ICON.soundOff : ICON.soundOn, label: muted ? COPY.sound : COPY.mute, className: "", run: onMute },
+    { icon: ICON.back, label: COPY.back, run: () => { screen = "select"; render(); } },
+    { icon: muted ? ICON.soundOff : ICON.soundOn, label: muted ? COPY.sound : COPY.mute, muted, run: onMute },
   );
   const gap = 8;
   const size = Math.max(36, Math.min(56, Math.floor((layout.toolbar.w - gap * (buttons.length - 1)) / buttons.length)));
   for (const item of buttons) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = item.className;
-    button.textContent = item.icon;
+    paintButton(button, item.icon, { muted: item.muted });
     button.setAttribute("aria-label", item.label);
     button.style.width = `${size}px`;
     button.style.height = `${size}px`;
     button.style.minWidth = `${size}px`;
     button.style.minHeight = `${size}px`;
-    button.style.fontSize = `${Math.round(size * 0.52)}px`;
     if (item.count !== undefined) {
       const badge = document.createElement("i");
       badge.className = "count";
@@ -934,7 +913,7 @@ function drawModal(kind: "win" | "stuck"): HTMLDivElement {
   sheet.append(title);
   if (kind === "win") {
     const hasNext = level !== null && level.id < pack.levels.length;
-    sheet.append(action(hasNext ? ICON.next : ICON.home, "primary", () => {
+    sheet.append(action(hasNext ? ICON.next : ICON.home, "", () => {
       modal = null;
       if (!level || !hasNext) {
         screen = "select";
@@ -948,7 +927,7 @@ function drawModal(kind: "win" | "stuck"): HTMLDivElement {
       onReset();
     }, COPY.replay));
   } else {
-    sheet.append(action(ICON.undo, "primary", () => onUndo(), COPY.undo));
+    sheet.append(action(ICON.undo, "", () => onUndo(), COPY.undo));
     sheet.append(action(ICON.reset, "", () => {
       modal = null;
       onReset();
@@ -1521,9 +1500,9 @@ function place(node: HTMLElement, rect: Rect): void {
   node.style.height = `${rect.h}px`;
 }
 
-function column(): HTMLElement {
+function column(kind = ""): HTMLElement {
   const page = document.createElement("div");
-  page.className = "title-screen";
+  page.className = kind ? `title-screen ${kind}` : "title-screen";
   return page;
 }
 
@@ -1543,22 +1522,52 @@ function hero(): HTMLElement {
   return node;
 }
 
-function ageBadge(text: string): HTMLElement {
-  const node = document.createElement("div");
-  node.className = "age-badge";
-  node.textContent = text;
-  return node;
+function healthFooter(): HTMLElement {
+  const foot = document.createElement("footer");
+  foot.className = "health-foot";
+  const age = document.createElement("p");
+  age.className = "age-line";
+  age.textContent = COPY.ageLine;
+  const title = document.createElement("p");
+  title.className = "health-title";
+  title.textContent = COPY.healthTitle;
+  foot.append(age, title);
+  for (const line of HEALTH_LINES) {
+    const row = document.createElement("p");
+    row.textContent = line;
+    foot.append(row);
+  }
+  return foot;
 }
 
-function action(icon: string, className: string, run: () => void, label = icon): HTMLButtonElement {
+function paintButton(
+  button: HTMLButtonElement,
+  icon: string,
+  opts?: { extra?: string; hero?: boolean; muted?: boolean },
+): void {
+  const classes = ["kid", `tone-${toneForIcon(icon)}`];
+  if (opts?.hero) classes.push("hero-play");
+  if (opts?.muted) classes.push("is-muted");
+  if (opts?.extra) classes.push(opts.extra);
+  button.className = classes.join(" ");
+  button.innerHTML = iconSvg(icon);
+}
+
+function action(
+  icon: string,
+  extra: string,
+  run: () => void,
+  label: string,
+  opts?: { hero?: boolean; muted?: boolean },
+): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = className;
-  button.textContent = icon;
+  paintButton(button, icon, { extra, hero: opts?.hero, muted: opts?.muted });
   button.setAttribute("aria-label", label);
-  button.addEventListener("click", () => {
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
     audio.unlock();
-    if (!className.includes("skip-tap")) audio.tap();
+    audio.tap();
     run();
   });
   return button;

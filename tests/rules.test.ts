@@ -183,9 +183,11 @@ describe("locked copy", () => {
     assert.equal(COPY.stuck, "好像走不通了");
   });
 
-  it("shows the official health notice and a self-declared 8+ mark", () => {
+  it("shows the official health notice and an age line for young children", () => {
     assert.equal(COPY.healthTitle, "《健康游戏忠告》");
-    assert.equal(COPY.ageSelf, "自评 8+");
+    assert.equal(COPY.ageLine, "适合3岁以上儿童游玩");
+    assert.equal("ageSelf" in COPY, false);
+    assert.equal("ageMark" in COPY, false);
     assert.deepEqual([...HEALTH_LINES], [
       "抵制不良游戏，拒绝盗版游戏。",
       "注意自我保护，谨防受骗上当。",
