@@ -18,7 +18,7 @@ import {
   view,
 } from "cc";
 import { TrafficMainAds, parseAdConfig, type AdUnitConfig, type GrassNotice, type ScreenMetrics } from "../core/ads";
-import { COPY, HEALTH_LINES, levelTitle, rotateLabel } from "../core/copy";
+import { COPY, HEALTH_LINES, ICON, levelTitle } from "../core/copy";
 import { DELTA } from "../core/types";
 import { obstacleKind, parseLevelPack } from "../core/level";
 import { DESIGN_H, DESIGN_W, homeWaypoints, layoutPlay, rectCenter, segmentDir, type PlayLayout } from "../core/layout";
@@ -29,7 +29,7 @@ import { RunSet } from "../core/runs";
 import { Session } from "../core/session";
 import type { LevelDef, LevelPack, Sheep } from "../core/types";
 import { cocosStore, wechatAdFactory, wechatSafeBottomPx, wechatScreen } from "../platform/wechat";
-import { PALETTE, addLabel, addSprite, clear, onTap, paintRound, place, shake, uiNode } from "./ui";
+import { PALETTE, addLabel, addSprite, clear, onTap, paintRoad, paintRound, place, shake, uiNode } from "./ui";
 
 const { ccclass } = _decorator;
 
@@ -53,6 +53,7 @@ export class GameRoot extends Component {
   private settingsOpen = false;
   private sawLeave = false;
   private sawRotate = false;
+  private turnedId: string | null = null;
   private bgm: AudioSource | null = null;
   private sfx: AudioSource | null = null;
   private readonly runs = new RunSet();
@@ -68,7 +69,7 @@ export class GameRoot extends Component {
     this.bgm = this.node.addComponent(AudioSource);
     this.sfx = this.node.addComponent(AudioSource);
     this.bgm.loop = true;
-    this.bgm.volume = 0.35;
+    this.bgm.volume = 0.24;
     view.setResizeCallback(() => {
       if (this.screen === "play") this.renderPlay();
     });
@@ -178,7 +179,7 @@ export class GameRoot extends Component {
     place(note, 0, -h * 0.18);
     paintRound(note, PALETTE.orange, 22);
     addLabel(note, COPY.ageSelf, 22, PALETTE.white, 168, 40);
-    this.button(this.root, COPY.enter, 0, -h * 0.3, 280, 72, PALETTE.orange, () => this.showTitle());
+    this.button(this.root, ICON.enter, 0, -h * 0.3, 280, 72, PALETTE.orange, () => this.showTitle());
   }
 
   private showTitle(): void {
@@ -191,12 +192,12 @@ export class GameRoot extends Component {
     paintRound(bg, PALETTE.sky, 0);
     const data = this.progress.load();
     const actions: Array<{ text: string; color: Color; run: () => void }> = [
-      { text: COPY.start, color: PALETTE.orange, run: () => this.showSelect() },
+      { text: ICON.start, color: PALETTE.orange, run: () => this.showSelect() },
     ];
     if (data.resume || data.unlockedLevel > 1 || data.clearCount > 0) {
-      actions.push({ text: COPY.continue, color: PALETTE.blue, run: () => this.continueGame() });
+      actions.push({ text: ICON.continue, color: PALETTE.blue, run: () => this.continueGame() });
     }
-    actions.push({ text: COPY.settings, color: PALETTE.cream, run: () => this.toggleSettings() });
+    actions.push({ text: ICON.settings, color: PALETTE.cream, run: () => this.toggleSettings() });
     const heroSize = Math.min(200, h * 0.22);
     const gap = 16;
     const btnH = 68;
@@ -245,14 +246,14 @@ export class GameRoot extends Component {
     paintRound(panel, PALETTE.white, 28);
     const data = this.progress.load();
     addLabel(panel, COPY.settings, 36, PALETTE.ink, 400, 56).node.setPosition(0, 80, 0);
-    this.button(panel, `${COPY.music} ${data.musicOn ? COPY.on : COPY.off}`, 0, 10, 320, 64, PALETTE.cream, () => {
+    this.button(panel, data.musicOn ? ICON.musicOn : ICON.musicOff, 0, 10, 320, 64, PALETTE.cream, () => {
       const next = this.progress.load();
       next.musicOn = !next.musicOn;
       this.progress.save(next);
       this.showTitle();
       this.toggleSettings();
     });
-    this.button(panel, `${COPY.sfx} ${data.sfxOn ? COPY.on : COPY.off}`, 0, -70, 320, 64, PALETTE.cream, () => {
+    this.button(panel, data.sfxOn ? ICON.sfxOn : ICON.sfxOff, 0, -70, 320, 64, PALETTE.cream, () => {
       const next = this.progress.load();
       next.sfxOn = !next.sfxOn;
       this.progress.save(next);
@@ -279,7 +280,7 @@ export class GameRoot extends Component {
     paintRound(bg, PALETTE.sky, 0);
     const title = addLabel(this.root, COPY.title, 40, PALETTE.ink, w - 40, 56);
     place(title.node, 0, h / 2 - 48);
-    this.button(this.root, COPY.back, -w / 2 + 90, h / 2 - 48, 140, 56, PALETTE.cream, () => this.showTitle());
+    this.button(this.root, ICON.back, -w / 2 + 48, h / 2 - 48, 56, 56, PALETTE.cream, () => this.showTitle());
     const cols = 5;
     const gap = 12;
     const rows = Math.ceil(this.pack.levels.length / cols);
@@ -377,6 +378,10 @@ export class GameRoot extends Component {
       bannerHeight: this.bannerDesign,
       safeBottom: wechatSafeBottomPx() * this.frameScale(),
     });
+    const meadowH = Math.max(0, h - layout.pen.h);
+    const meadow = uiNode("meadow", this.root, w, meadowH);
+    place(meadow, 0, rectCenter({ x: 0, y: layout.pen.h, w, h: meadowH }, w, h).y);
+    paintRound(meadow, new Color(182, 220, 122, 255), 0);
     this.drawPaths(layout, w, h);
     this.drawPen(layout, w, h, session);
     this.drawToolbar(layout, w, h, session, level);
@@ -420,13 +425,7 @@ export class GameRoot extends Component {
   }
 
   private drawPaths(layout: PlayLayout, w: number, h: number): void {
-    const dirt = new Color(239, 211, 160, 255);
-    for (const rect of [layout.paths.left, layout.paths.right, layout.paths.top, layout.paths.bottom]) {
-      const lane = uiNode("lane", this.root, rect.w, rect.h);
-      const center = rectCenter(rect, w, h);
-      place(lane, center.x, center.y);
-      paintRound(lane, dirt, 12);
-    }
+    paintRoad(this.root, w, h, layout.paths);
   }
 
   private drawFence(pen: Node, layout: PlayLayout, closed: boolean): void {
@@ -450,7 +449,7 @@ export class GameRoot extends Component {
       for (const gate of [leftGate, rightGate]) {
         const mouth = uiNode("gate", pen, gateW, railH * 0.72);
         place(mouth, gate - layout.pen.w / 2, -layout.pen.h / 2 + railH * 0.36);
-        paintRound(mouth, new Color(239, 211, 160, 255), 10);
+        paintRound(mouth, new Color(243, 215, 174, 255), 10);
       }
     }
   }
@@ -462,26 +461,32 @@ export class GameRoot extends Component {
     place(bar, center.x, center.y);
     const audio = this.progress.load();
     const muted = !audio.musicOn && !audio.sfxOn;
-    const buttons: Array<{ text: string; color: Color; action: () => void }> = [
-      { text: COPY.undo, color: PALETTE.cream, action: () => this.onUndo() },
-      { text: COPY.reset, color: PALETTE.cream, action: () => this.onReset() },
-      { text: COPY.back, color: PALETTE.blue, action: () => this.showSelect() },
-      { text: muted ? COPY.sound : COPY.mute, color: PALETTE.cream, action: () => this.onMute() },
+    const buttons: Array<{ text: string; color: Color; count?: number; action: () => void }> = [
+      { text: ICON.undo, color: PALETTE.cream, action: () => this.onUndo() },
+      { text: ICON.reset, color: PALETTE.cream, action: () => this.onReset() },
+      { text: ICON.back, color: PALETTE.blue, action: () => this.showSelect() },
+      { text: muted ? ICON.soundOff : ICON.soundOn, color: PALETTE.cream, action: () => this.onMute() },
     ];
     if (showRotateButton(level.maxRotates, session.rotatesLeft)) {
       buttons.splice(2, 0, {
-        text: rotateLabel(session.rotatesLeft),
+        text: ICON.rotate,
         color: PALETTE.orange,
+        count: session.rotatesLeft,
         action: () => this.onRotate(),
       });
     }
     const gap = 8;
-    const bw = Math.max(64, Math.floor((layout.toolbar.w - gap * (buttons.length + 1)) / buttons.length));
-    const bh = Math.max(36, layout.toolbar.h - 16);
+    const size = Math.max(36, Math.min(56, Math.floor((layout.toolbar.w - gap * (buttons.length - 1)) / buttons.length)));
     buttons.forEach((button, index) => {
-      const node = this.button(bar, button.text, 0, 0, bw, bh, button.color, button.action);
-      const total = buttons.length * bw + (buttons.length - 1) * gap;
-      place(node, -total / 2 + bw / 2 + index * (bw + gap), 0);
+      const node = this.button(bar, button.text, 0, 0, size, size, button.color, button.action);
+      if (button.count !== undefined) {
+        const badge = uiNode("count", node, 22, 22);
+        paintRound(badge, PALETTE.white, 11);
+        addLabel(badge, String(button.count), 14, PALETTE.ink, 22, 22);
+        place(badge, size / 2 - 4, size / 2 - 4);
+      }
+      const total = buttons.length * size + (buttons.length - 1) * gap;
+      place(node, -total / 2 + size / 2 + index * (size + gap), 0);
     });
     const heading = addLabel(this.root, levelTitle(level.id), 22, PALETTE.ink, 160, 28);
     place(heading.node, 0, center.y + layout.toolbar.h / 2 + 16);
@@ -509,31 +514,33 @@ export class GameRoot extends Component {
     }
     for (const sheep of session.sheep) {
       const frame = this.frames.get(`sheep_idle_${sheep.dir}`);
-      const size = Math.round(Math.min(cell * 1.15, 124));
+      const size = Math.round(Math.min(Math.max(8, cell - 8), 112) * 1.62);
       const node = frame ? addSprite(board, frame, size, size) : uiNode(sheep.id, board, size, size);
       if (!frame) paintRound(node, PALETTE.cream, 20);
       const transform = node.getComponent(UITransform);
-      transform?.setAnchorPoint(0.5, 0.2);
-      place(
-        node,
-        this.cellX(sheep.c, cell, layout.board.w),
-        this.cellY(sheep.r, cell, layout.board.h) - cell / 2 + 4,
-      );
-      const dip = sheep.dir === "R" ? 9 : sheep.dir === "L" ? -9 : 0;
+      transform?.setAnchorPoint(0.5, 0.5);
+      place(node, this.cellX(sheep.c, cell, layout.board.w), this.cellY(sheep.r, cell, layout.board.h));
+      const dip = sheep.dir === "R" ? 8 : sheep.dir === "L" ? -8 : 0;
       const delay = ((sheep.r * 5 + sheep.c * 3) % 6) * 0.12;
-      const pace = session.selectedId === sheep.id ? 0.7 : 1.15;
-      const graze =
-        sheep.dir === "L" || sheep.dir === "R"
-          ? tween(node).to(pace, { angle: dip }).to(pace, { angle: 0 })
-          : tween(node).to(pace, { scale: new Vec3(1.03, 0.9, 1) }).to(pace, { scale: new Vec3(1, 1, 1) });
-      tween(node).delay(delay).repeatForever(graze).start();
+      if (this.turnedId === sheep.id) {
+        node.angle = -20;
+        node.setScale(0.86, 1.1, 1);
+        tween(node)
+          .to(0.36, { angle: 0, scale: new Vec3(1, 1, 1) }, { easing: "backOut" })
+          .start();
+      } else {
+        const breathe = tween(node)
+          .to(1.15, { scale: new Vec3(1.04, 0.96, 1), angle: dip })
+          .to(1.15, { scale: new Vec3(0.98, 1.03, 1), angle: 0 });
+        tween(node).delay(delay).repeatForever(breathe).start();
+      }
       this.sheepNodes.set(sheep.id, node);
       onTap(node, () => this.onTapSheep(sheep.id));
       if (
         session.selectedId === sheep.id &&
         showRotateButton(level.maxRotates, session.rotatesLeft)
       ) {
-        const chip = this.button(board, "转", 0, 0, Math.max(36, cell * 0.46), Math.max(36, cell * 0.46), PALETTE.orange, () =>
+        const chip = this.button(board, ICON.rotate, 0, 0, Math.max(36, cell * 0.46), Math.max(36, cell * 0.46), PALETTE.orange, () =>
           this.onRotate(),
         );
         place(
@@ -575,14 +582,15 @@ export class GameRoot extends Component {
     place(grass, center.x, center.y);
     paintRound(grass, PALETTE.grass, 0);
     const blooms = [
-      { x: -0.32, color: new Color(255, 236, 160, 255) },
-      { x: -0.08, color: new Color(255, 176, 196, 255) },
-      { x: 0.16, color: new Color(255, 252, 245, 255) },
-      { x: 0.36, color: new Color(255, 214, 120, 255) },
+      { x: -0.38, y: 0.12, color: new Color(255, 250, 245, 255) },
+      { x: -0.16, y: -0.05, color: new Color(255, 176, 196, 255) },
+      { x: 0.08, y: 0.16, color: new Color(255, 226, 122, 255) },
+      { x: 0.3, y: -0.02, color: new Color(120, 196, 96, 255) },
+      { x: 0.42, y: 0.14, color: new Color(232, 96, 104, 255) },
     ];
-    blooms.forEach((bloom) => {
-      const flower = uiNode("bloom", grass, 16, 16);
-      place(flower, layout.grass.w * bloom.x, layout.grass.h * 0.08);
+    blooms.forEach((bloom, index) => {
+      const flower = uiNode("bloom", grass, index === 3 ? 14 : 16, index === 3 ? 14 : 16);
+      place(flower, layout.grass.w * bloom.x, layout.grass.h * bloom.y);
       paintRound(flower, bloom.color, 8);
     });
   }
@@ -593,14 +601,21 @@ export class GameRoot extends Component {
     const result = session.tap(id);
     if (result.kind === "ignored") return;
     if (result.kind === "blocked") {
-      this.sfxOne("baa-soft", 0.4);
+      this.sfxOne("baa-soft", 0.28, 0.94 + Math.random() * 0.12);
       this.flashBlocked(id, result.sheep.dir);
+      const node = this.sheepNodes.get(id);
+      const parent = node?.parent;
+      if (node && parent) {
+        const bubble = addLabel(parent, "嗯？", 22, PALETTE.ink, 64, 32);
+        place(bubble.node, node.position.x, node.position.y + 36);
+        this.scheduleOnce(() => bubble.node.destroy(), 0.7);
+      }
       if (result.blocker && this.level) this.flashBlocker(result.blocker.r, result.blocker.c);
       return;
     }
     if (!this.runs.start(id)) return;
     this.sawLeave = true;
-    this.sfxOne("baa", 0.7);
+    this.sfxOne("baa", 0.46, 0.94 + Math.random() * 0.12);
     const node = this.sheepNodes.get(id);
     if (!node?.isValid) {
       this.runs.finish(id);
@@ -632,6 +647,7 @@ export class GameRoot extends Component {
       this.runs.finish(id);
       this.sheepNodes.delete(id);
       if (node.isValid) node.destroy();
+      this.sfxOne("enter", 0.42, 0.98 + Math.random() * 0.06);
       this.persist();
       this.afterRuns();
     });
@@ -690,7 +706,8 @@ export class GameRoot extends Component {
     this.celebrated = true;
     this.session.setBusy(true);
     this.progress.onWin(this.level.id, this.pack.levels.length);
-    this.sfxOne("success", 0.9);
+    this.sfxOne("success", 0.5);
+    this.drawCelebration();
     this.renderPlay();
     const epoch = this.epoch;
     this.scheduleOnce(() => {
@@ -744,7 +761,10 @@ export class GameRoot extends Component {
       resolveDone();
       return { done, stop: () => resolveDone() };
     }
-    let chain = tween(node);
+    let chain = tween(node)
+      .to(0.08, { scale: new Vec3(1.18, 0.8, 1) })
+      .to(0.1, { scale: new Vec3(0.92, 1.14, 1) })
+      .to(0.08, { scale: new Vec3(1, 1, 1) });
     for (let index = 0; index < local.length - 1; index += 1) {
       const from = points[index]!;
       const to = points[index + 1]!;
@@ -814,7 +834,8 @@ export class GameRoot extends Component {
     const result = session.rotate();
     if (!result.ok) return;
     this.sawRotate = true;
-    this.sfxOne("whoosh", 0.55);
+    this.turnedId = session.selectedId;
+    this.sfxOne("whoosh", 0.34);
     this.persist();
     if (this.runs.size > 0) {
       if (session.selectedId) this.patchSheep(session.selectedId, result.dir);
@@ -865,14 +886,14 @@ export class GameRoot extends Component {
     if (win) {
       const hasNext = this.level !== null && this.level.id < this.pack.levels.length;
       if (hasNext) {
-        this.button(panel, COPY.next, 0, -10, 280, 68, PALETTE.orange, () => void this.onNext());
+        this.button(panel, ICON.next, 0, -10, 280, 68, PALETTE.orange, () => void this.onNext());
       } else {
-        this.button(panel, COPY.backToSelect, 0, -10, 280, 68, PALETTE.orange, () => this.showSelect());
+        this.button(panel, ICON.home, 0, -10, 280, 68, PALETTE.orange, () => this.showSelect());
       }
-      this.button(panel, COPY.replay, 0, -100, 280, 64, PALETTE.cream, () => this.onReset());
+      this.button(panel, ICON.replay, 0, -100, 280, 64, PALETTE.cream, () => this.onReset());
     } else {
-      this.button(panel, COPY.undo, 0, -10, 280, 68, PALETTE.orange, () => this.onUndo());
-      this.button(panel, COPY.reset, 0, -100, 280, 64, PALETTE.cream, () => this.onReset());
+      this.button(panel, ICON.undo, 0, -10, 280, 68, PALETTE.orange, () => this.onUndo());
+      this.button(panel, ICON.reset, 0, -100, 280, 64, PALETTE.cream, () => this.onReset());
     }
   }
 
@@ -933,7 +954,7 @@ export class GameRoot extends Component {
   private applyAudio(): void {
     const data = this.progress.load();
     if (!this.bgm) return;
-    this.bgm.volume = data.musicOn ? 0.35 : 0;
+    this.bgm.volume = data.musicOn ? 0.24 : 0;
     const clip = this.clips.get("bgm");
     if (data.musicOn && clip) {
       if (this.bgm.clip !== clip) this.bgm.clip = clip;
@@ -943,12 +964,35 @@ export class GameRoot extends Component {
     }
   }
 
-  private sfxOne(name: string, volume: number): void {
+  private sfxOne(name: string, volume: number, rate = 1): void {
     const data = this.progress.load();
     if (!data.sfxOn || !this.sfx) return;
     const clip = this.clips.get(name);
     if (!clip) return;
+    this.sfx.playbackRate = rate;
     this.sfx.playOneShot(clip, volume);
+  }
+
+  private drawCelebration(): void {
+    const { w, h } = this.visible();
+    const colors = [
+      new Color(255, 143, 171, 255),
+      new Color(255, 226, 122, 255),
+      new Color(142, 208, 255, 255),
+      new Color(184, 240, 160, 255),
+      new Color(255, 252, 245, 255),
+    ];
+    for (let index = 0; index < 24; index += 1) {
+      const bit = uiNode("confetti", this.root, 8, 12);
+      const color = colors[index % colors.length] ?? colors[0]!;
+      paintRound(bit, color, 2);
+      const x = -w / 2 + ((index * 47) % w);
+      place(bit, x, h / 2 - 20);
+      tween(bit)
+        .to(1.1, { position: new Vec3(x + ((index % 5) - 2) * 16, -h / 2 - 20, 0), angle: 240 })
+        .call(() => bit.destroy())
+        .start();
+    }
   }
 
   private button(
@@ -973,7 +1017,9 @@ export class GameRoot extends Component {
     } else {
       paintRound(node, color, 18);
     }
-    addLabel(node, text, Math.min(28, Math.floor(h * 0.4)), PALETTE.ink, w - 12, h - 8);
+    const glyphs = Array.from(text).length;
+    const fontSize = glyphs <= 3 ? Math.min(40, Math.floor(h * 0.62)) : Math.min(28, Math.floor(h * 0.4));
+    addLabel(node, text, fontSize, PALETTE.ink, w - 8, h - 8);
     onTap(node, () => {
       this.sfxOne("tap", 0.35);
       action();

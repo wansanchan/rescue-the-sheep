@@ -2,13 +2,14 @@ import levels from "../../assets/resources/levels/levels.json";
 import baaUrl from "../../assets/resources/audio/baa.wav";
 import baaSoftUrl from "../../assets/resources/audio/baa-soft.wav";
 import bgmUrl from "../../assets/resources/audio/bgm.wav";
+import enterUrl from "../../assets/resources/audio/enter.wav";
 import successUrl from "../../assets/resources/audio/success.wav";
 import tapUrl from "../../assets/resources/audio/tap.wav";
 import trotUrl from "../../assets/resources/audio/trot.wav";
 import whooshUrl from "../../assets/resources/audio/whoosh.wav";
-import { COPY, HEALTH_LINES, levelTitle, rotateLabel } from "../../assets/scripts/core/copy";
+import { COPY, HEALTH_LINES, ICON, levelTitle, rotateLabel } from "../../assets/scripts/core/copy";
 import { obstacleKind, parseLevelPack } from "../../assets/scripts/core/level";
-import { homeWaypoints, layoutPlay, segmentDir, type PlayLayout, type Point, type Rect } from "../../assets/scripts/core/layout";
+import { homeWaypoints, layoutPlay, roadDecor, roadOutline, segmentDir, type PlayLayout, type Point, type Rect } from "../../assets/scripts/core/layout";
 import { textureKey } from "../../assets/scripts/core/pose";
 import { Progress, type KeyValueStore, type ResumeState } from "../../assets/scripts/core/progress";
 import { showRotateButton } from "../../assets/scripts/core/rules";
@@ -34,6 +35,7 @@ const clips: Record<string, string> = {
   baa: baaUrl,
   "baa-soft": baaSoftUrl,
   bgm: bgmUrl,
+  enter: enterUrl,
   success: successUrl,
   tap: tapUrl,
   trot: trotUrl,
@@ -155,6 +157,7 @@ const puffs: Puff[] = Array.from({ length: 24 }, () => ({
 
 document.addEventListener("pointerdown", () => audio.unlock(), { once: true });
 document.addEventListener("contextmenu", (event) => event.preventDefault());
+lockViewport();
 window.addEventListener("resize", () => {
   if (screen === "play") ensurePlay();
 });
@@ -203,7 +206,8 @@ class PastureAudio {
   }
 
   baa(soft: boolean): void {
-    this.play(soft ? "baa-soft" : "baa", soft ? 0.35 : 0.55);
+    const rate = 0.94 + Math.random() * 0.12;
+    this.play(soft ? "baa-soft" : "baa", soft ? 0.28 : 0.46, rate);
   }
 
   whoosh(): void {
@@ -211,19 +215,24 @@ class PastureAudio {
   }
 
   trot(): void {
-    this.play("trot", 0.45);
+    this.play("trot", 0.36);
+  }
+
+  enter(): void {
+    this.play("enter", 0.42, 0.98 + Math.random() * 0.06);
   }
 
   success(): void {
-    this.play("success", 0.7);
+    this.play("success", 0.5);
   }
 
-  private play(name: string, volume: number): void {
+  private play(name: string, volume: number, rate = 1): void {
     if (!this.sfxOn || !this.ctx || !this.master) return;
     const buffer = this.buffers.get(name);
     if (!buffer || this.voices >= 6) return;
     if (this.ctx.state === "suspended") void this.ctx.resume();
     const src = this.ctx.createBufferSource();
+    src.playbackRate.value = rate;
     const gain = this.ctx.createGain();
     gain.gain.value = volume / (1 + this.voices * 0.45);
     src.buffer = buffer;
@@ -312,10 +321,10 @@ function drawAdvice(): void {
   const note = document.createElement("div");
   note.className = "age-pill";
   note.textContent = COPY.ageSelf;
-  page.append(note, action(COPY.enter, "primary", () => {
+  page.append(note, action(ICON.enter, "primary", () => {
     screen = "title";
     render();
-  }));
+  }, COPY.enter));
   app!.append(page);
 }
 
@@ -328,14 +337,14 @@ function drawTitle(): void {
   page.append(hero(), heading(COPY.title), badge);
   const stack = document.createElement("div");
   stack.className = "stack";
-  stack.append(action(COPY.start, "primary", () => openSelect()));
+  stack.append(action(ICON.start, "primary", () => openSelect(), COPY.start));
   if (data.resume || data.unlockedLevel > 1 || data.clearCount > 0) {
-    stack.append(action(COPY.continue, "primary blue", () => continueGame()));
+    stack.append(action(ICON.continue, "primary blue", () => continueGame(), COPY.continue));
   }
-  stack.append(action(COPY.settings, "", () => {
+  stack.append(action(ICON.settings, "", () => {
     screen = "settings";
     render();
-  }));
+  }, COPY.settings));
   page.append(stack);
   app!.append(page);
 }
@@ -346,22 +355,22 @@ function drawSettings(): void {
   page.append(heading(COPY.settings));
   const stack = document.createElement("div");
   stack.className = "stack";
-  stack.append(action(`${COPY.music} ${data.musicOn ? COPY.on : COPY.off}`, "", () => {
+  stack.append(action(data.musicOn ? ICON.musicOn : ICON.musicOff, "", () => {
     const next = progress.load();
     next.musicOn = !next.musicOn;
     progress.save(next);
     render();
-  }));
-  stack.append(action(`${COPY.sfx} ${data.sfxOn ? COPY.on : COPY.off}`, "", () => {
+  }, `${COPY.music} ${data.musicOn ? COPY.on : COPY.off}`));
+  stack.append(action(data.sfxOn ? ICON.sfxOn : ICON.sfxOff, "", () => {
     const next = progress.load();
     next.sfxOn = !next.sfxOn;
     progress.save(next);
     render();
-  }));
-  stack.append(action(COPY.back, "blue", () => {
+  }, `${COPY.sfx} ${data.sfxOn ? COPY.on : COPY.off}`));
+  stack.append(action(ICON.back, "blue", () => {
     screen = "title";
     render();
-  }));
+  }, COPY.back));
   page.append(stack);
   app!.append(page);
 }
@@ -371,10 +380,10 @@ function drawSelect(): void {
   page.className = "select-screen";
   const row = document.createElement("div");
   row.className = "select-head";
-  const back = action(COPY.back, "back", () => {
+  const back = action(ICON.back, "back", () => {
     screen = "title";
     render();
-  });
+  }, COPY.back);
   row.append(back, heading(COPY.title));
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -434,12 +443,14 @@ function ensurePlay(): void {
   if (!stage) mountShell(view);
   if (!stage || !staticCtx || !actorCtx || !actors || !hud) return;
   stage.style.width = `${view.w}px`;
+  stage.style.height = `${view.h}px`;
+  stage.style.top = `${view.top}px`;
   if (mountedLevel !== level.id) {
     mountedLevel = level.id;
     clearActors();
     toolbarKey = "";
   }
-  const key = `${level.id}:${view.w}x${view.h}`;
+  const key = `${level.id}:${view.w}x${view.h}:${view.top}`;
   if (staticKey !== key) {
     staticKey = key;
     layout = layoutPlay({
@@ -464,10 +475,12 @@ function ensurePlay(): void {
   startLoop();
 }
 
-function mountShell(view: { w: number; h: number }): void {
+function mountShell(view: { w: number; h: number; top: number }): void {
   const root = document.createElement("div");
   root.className = "stage";
   root.style.width = `${view.w}px`;
+  root.style.height = `${view.h}px`;
+  root.style.top = `${view.top}px`;
   const board = document.createElement("canvas");
   board.className = "board-canvas";
   const actor = document.createElement("canvas");
@@ -487,7 +500,8 @@ function mountShell(view: { w: number; h: number }): void {
   const chip = document.createElement("button");
   chip.type = "button";
   chip.className = "chip";
-  chip.textContent = "转";
+  chip.textContent = ICON.rotate;
+  chip.setAttribute("aria-label", COPY.tryRotate);
   chip.hidden = true;
   chip.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -537,9 +551,7 @@ function drawStatic(): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingEnabled = true;
   drawGrassBand(ctx, layout.grass);
-  for (const rect of [layout.paths.left, layout.paths.right, layout.paths.top, layout.paths.bottom]) {
-    drawLane(ctx, rect);
-  }
+  drawRoads(ctx, layout.paths);
   const board = layout.board;
   ctx.save();
   ctx.shadowColor = "#c4843e";
@@ -616,15 +628,40 @@ function drawGrassBand(ctx: CanvasRenderingContext2D, rect: Rect): void {
   }
 }
 
-function drawLane(ctx: CanvasRenderingContext2D, rect: Rect): void {
-  if (rect.w <= 0 || rect.h <= 0) return;
-  ctx.fillStyle = "#efd3a0";
-  roundPath(ctx, rect.x, rect.y, rect.w, rect.h, 14);
-  ctx.fill();
-  ctx.strokeStyle = "#b7d56a";
-  ctx.lineWidth = 3;
-  roundPath(ctx, rect.x + 1.5, rect.y + 1.5, rect.w - 3, rect.h - 3, 12);
+function drawRoads(ctx: CanvasRenderingContext2D, paths: PlayLayout["paths"]): void {
+  const outline = roadOutline(paths);
+  ctx.beginPath();
+  outline.forEach((point, index) => (index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y)));
+  ctx.closePath();
+  ctx.strokeStyle = "#8ed07a";
+  ctx.lineWidth = 12;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
   ctx.stroke();
+  for (const band of [paths.left, paths.right, paths.top, paths.bottom]) {
+    if (band.w <= 0 || band.h <= 0) continue;
+    ctx.fillStyle = "#f3d7ae";
+    ctx.fillRect(band.x, band.y, band.w, band.h);
+    const mx = Math.min(band.w * 0.22, 10);
+    const my = Math.min(band.h * 0.22, 8);
+    if (band.w - mx * 2 >= 6 && band.h - my * 2 >= 6) {
+      ctx.fillStyle = "#f8e6c4";
+      ctx.fillRect(band.x + mx, band.y + my, band.w - mx * 2, band.h - my * 2);
+    }
+  }
+  const decor = roadDecor(paths);
+  for (const pebble of decor.pebbles) {
+    ctx.fillStyle = pebble.light ? "#e7c89a" : "#c49a62";
+    ctx.beginPath();
+    ctx.arc(pebble.x, pebble.y, pebble.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const post of decor.posts) {
+    ctx.fillStyle = "#c4894a";
+    ctx.beginPath();
+    ctx.arc(post.x, post.y, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function buildPen(): void {
@@ -729,20 +766,34 @@ function syncToolbar(): void {
   const bar = document.createElement("div");
   bar.className = "panel toolbar";
   place(bar, layout.toolbar);
-  const buttons: Array<{ label: string; className: string; run: () => void }> = [
-    { label: COPY.undo, className: "", run: onUndo },
-    { label: COPY.reset, className: "", run: onReset },
+  const buttons: Array<{ icon: string; label: string; className: string; count?: number; run: () => void }> = [
+    { icon: ICON.undo, label: COPY.undo, className: "", run: onUndo },
+    { icon: ICON.reset, label: COPY.reset, className: "", run: onReset },
   ];
-  if (rotate) buttons.push({ label: rotateLabel(session.rotatesLeft), className: "primary", run: onRotate });
+  if (rotate) buttons.push({ icon: ICON.rotate, label: rotateLabel(session.rotatesLeft), className: "primary", count: session.rotatesLeft, run: onRotate });
   buttons.push(
-    { label: COPY.back, className: "quiet", run: () => { screen = "select"; render(); } },
-    { label: muted ? COPY.sound : COPY.mute, className: "", run: onMute },
+    { icon: ICON.back, label: COPY.back, className: "quiet", run: () => { screen = "select"; render(); } },
+    { icon: muted ? ICON.soundOff : ICON.soundOn, label: muted ? COPY.sound : COPY.mute, className: "", run: onMute },
   );
+  const gap = 8;
+  const size = Math.max(36, Math.min(56, Math.floor((layout.toolbar.w - gap * (buttons.length - 1)) / buttons.length)));
   for (const item of buttons) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = item.className;
-    button.textContent = item.label;
+    button.textContent = item.icon;
+    button.setAttribute("aria-label", item.label);
+    button.style.width = `${size}px`;
+    button.style.height = `${size}px`;
+    button.style.minWidth = `${size}px`;
+    button.style.minHeight = `${size}px`;
+    button.style.fontSize = `${Math.round(size * 0.52)}px`;
+    if (item.count !== undefined) {
+      const badge = document.createElement("i");
+      badge.className = "count";
+      badge.textContent = String(item.count);
+      button.append(badge);
+    }
     button.addEventListener("click", () => {
       audio.tap();
       item.run();
@@ -883,7 +934,7 @@ function drawModal(kind: "win" | "stuck"): HTMLDivElement {
   sheet.append(title);
   if (kind === "win") {
     const hasNext = level !== null && level.id < pack.levels.length;
-    sheet.append(action(hasNext ? COPY.next : COPY.backToSelect, "primary", () => {
+    sheet.append(action(hasNext ? ICON.next : ICON.home, "primary", () => {
       modal = null;
       if (!level || !hasNext) {
         screen = "select";
@@ -891,17 +942,17 @@ function drawModal(kind: "win" | "stuck"): HTMLDivElement {
         return;
       }
       playLevel(level.id + 1);
-    }));
-    sheet.append(action(COPY.replay, "", () => {
+    }, hasNext ? COPY.next : COPY.backToSelect));
+    sheet.append(action(ICON.replay, "", () => {
       modal = null;
       onReset();
-    }));
+    }, COPY.replay));
   } else {
-    sheet.append(action(COPY.undo, "primary", () => onUndo()));
-    sheet.append(action(COPY.reset, "", () => {
+    sheet.append(action(ICON.undo, "primary", () => onUndo(), COPY.undo));
+    sheet.append(action(ICON.reset, "", () => {
       modal = null;
       onReset();
-    }));
+    }, COPY.reset));
   }
   overlay.append(sheet);
   overlay.addEventListener("click", (event) => event.stopPropagation());
@@ -920,6 +971,11 @@ function onTap(id: string): void {
       widget.blockUntil = performance.now() + 280;
       widget.button.dataset.pose = "blocked";
       widget.button.classList.add("is-blocked");
+      const bubble = document.createElement("span");
+      bubble.className = "bubble";
+      bubble.textContent = "嗯？";
+      widget.button.append(bubble);
+      window.setTimeout(() => bubble.remove(), 700);
     }
     syncCoach();
     return;
@@ -952,7 +1008,7 @@ function startRunner(sheep: Sheep): void {
   const dir = points.length > 1 ? segmentDir(points[0]!, points[1]!) : sheep.dir;
   const foot = points[0] ?? {
     x: layout.board.x + box.x + box.w / 2,
-    y: layout.board.y + box.y + box.h,
+    y: layout.board.y + box.y + box.h / 2,
   };
   const runner: Runner = {
     id: sheep.id,
@@ -965,7 +1021,7 @@ function startRunner(sheep: Sheep): void {
     seg: 0,
     dir,
     x: foot.x - box.w / 2,
-    y: foot.y - box.h,
+    y: foot.y - box.h / 2,
     w: box.w,
     h: box.h,
   };
@@ -1037,7 +1093,7 @@ function stepRunner(runner: Runner, now: number): boolean {
   const footX = from.x + (to.x - from.x) * t;
   const footY = from.y + (to.y - from.y) * t;
   runner.x = footX - runner.w / 2;
-  runner.y = footY - runner.h;
+  runner.y = footY - runner.h / 2;
   const dir = segmentDir(from, to);
   if (dir !== runner.dir || seg !== runner.seg) {
     const changed = dir !== runner.dir;
@@ -1101,7 +1157,9 @@ function stepFrame(now: number): void {
   }
   let arrived = false;
   for (let index = runners.length - 1; index >= 0; index -= 1) {
-    if (stepRunner(runners[index]!, now)) {
+    const runner = runners[index]!;
+    if (stepRunner(runner, now)) {
+      audio.enter();
       runners.splice(index, 1);
       arrived = true;
     }
@@ -1192,7 +1250,7 @@ function paintSheep(
   ctx.fill();
   const rect = artRect(x, y, w, h);
   const originX = rect.x + rect.w / 2;
-  const originY = rect.y + rect.h * 0.8;
+  const originY = rect.y + rect.h * 0.5;
   let shift = 0;
   let rot = 0;
   let squash = 1;
@@ -1216,9 +1274,9 @@ function paintSheep(
 }
 
 function artRect(x: number, y: number, w: number, h: number): Rect {
-  const aw = w * 1.52;
-  const ah = h * 1.52;
-  return { x: x + w / 2 - aw / 2, y: y + h * 1.39 - ah, w: aw, h: ah };
+  const aw = w * 1.62;
+  const ah = h * 1.62;
+  return { x: x + w / 2 - aw / 2, y: y + h / 2 - ah / 2, w: aw, h: ah };
 }
 
 function celebrate(): void {
@@ -1382,33 +1440,63 @@ function persist(): void {
   progress.save(data);
 }
 
-function viewport(): { w: number; h: number } {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const columnWidth = Math.min(width, Math.round(height * (720 / 1280)));
-  return { w: Math.max(280, columnWidth), h: height };
+function safeInset(edge: "top" | "bottom" | "left" | "right"): number {
+  const probe = document.createElement("div");
+  probe.style.cssText = `position:fixed;visibility:hidden;padding-${edge}:env(safe-area-inset-${edge})`;
+  document.body.append(probe);
+  const value = Number.parseFloat(getComputedStyle(probe).getPropertyValue(`padding-${edge}`)) || 0;
+  probe.remove();
+  return value;
 }
 
 function safeBottom(): number {
   if (cachedSafe >= 0) return cachedSafe;
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)";
-  document.body.append(probe);
-  cachedSafe = Number.parseFloat(getComputedStyle(probe).paddingBottom) || 0;
-  probe.remove();
+  cachedSafe = safeInset("bottom");
   return cachedSafe;
+}
+
+function viewport(): { w: number; h: number; top: number } {
+  const top = safeInset("top");
+  const left = safeInset("left");
+  const right = safeInset("right");
+  return {
+    w: Math.max(1, window.innerWidth - left - right),
+    h: Math.max(1, window.innerHeight - top),
+    top,
+  };
+}
+
+/** Stop pinch-zoom, double-tap zoom, and page dragging without eating a single tap. */
+function lockViewport(): void {
+  const stop = (event: Event) => event.preventDefault();
+  for (const name of ["gesturestart", "gesturechange", "gestureend"]) {
+    document.addEventListener(name, stop, { passive: false });
+  }
+  document.addEventListener("touchmove", (event) => {
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+  let lastTap = 0;
+  document.addEventListener("touchend", (event) => {
+    const now = performance.now();
+    if (now - lastTap < 280 && event.cancelable) event.preventDefault();
+    lastTap = now;
+  }, { passive: false });
+  document.addEventListener("wheel", (event) => {
+    if (event.ctrlKey) event.preventDefault();
+  }, { passive: false });
+  document.addEventListener("dblclick", (event) => event.preventDefault());
 }
 
 function cellBox(c: number, r: number, cell: number, inset: number): Rect {
   return { x: c * cell + inset / 2, y: r * cell + inset / 2, w: cell - inset, h: cell - inset };
 }
 
-/** Sheep button whose bottom edge is the feet, sitting on the grass tile. */
+/** Hit target on the grass circle, so the picture's center is the tile's center. */
 function sheepBox(c: number, r: number, cell: number): Rect {
-  const size = Math.round(Math.min(cell * 0.92, 112));
+  const size = Math.round(Math.min(Math.max(8, cell - 8), 112));
   return {
     x: c * cell + (cell - size) / 2,
-    y: (r + 1) * cell - size - 4,
+    y: r * cell + (cell - size) / 2,
     w: size,
     h: size,
   };
@@ -1462,11 +1550,12 @@ function ageBadge(text: string): HTMLElement {
   return node;
 }
 
-function action(label: string, className: string, run: () => void): HTMLButtonElement {
+function action(icon: string, className: string, run: () => void, label = icon): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
-  button.textContent = label;
+  button.textContent = icon;
+  button.setAttribute("aria-label", label);
   button.addEventListener("click", () => {
     audio.unlock();
     if (!className.includes("skip-tap")) audio.tap();
