@@ -12,6 +12,7 @@ import {
   tween,
 } from "cc";
 import { roadDecor, roadOutline, type PlayPaths } from "../core/layout";
+import { iconParts, parseIconPath, type DrawCmd, type KidTone } from "../core/icons";
 
 export function uiNode(name: string, parent: Node, w: number, h: number): Node {
   const node = new Node(name);
@@ -155,6 +156,150 @@ export function blocker(parent: Node, w: number, h: number, color: Color): Node 
   node.addComponent(BlockInputEvents);
   paintRound(node, color, 0);
   return node;
+}
+
+const INK = new Color(92, 59, 34, 255);
+const INK_MUTED = new Color(125, 112, 138, 255);
+const CREAM_HI = new Color(255, 246, 228, 255);
+
+const KID_FACE: Record<KidTone, { face: Color; deep: Color; lip: Color; hi: Color; lipH: number }> = {
+  sun: { face: new Color(255, 200, 87, 255), deep: new Color(240, 154, 34, 255), lip: new Color(212, 120, 24, 255), hi: new Color(255, 236, 186, 255), lipH: 6 },
+  mint: { face: new Color(142, 214, 122, 255), deep: new Color(92, 184, 92, 255), lip: new Color(62, 154, 76, 255), hi: new Color(216, 245, 196, 255), lipH: 6 },
+  sky: { face: new Color(142, 207, 245, 255), deep: new Color(90, 174, 224, 255), lip: new Color(47, 134, 196, 255), hi: new Color(223, 244, 255, 255), lipH: 6 },
+  berry: { face: new Color(255, 155, 142, 255), deep: new Color(240, 114, 116, 255), lip: new Color(212, 83, 98, 255), hi: new Color(255, 214, 206, 255), lipH: 6 },
+  lavender: { face: new Color(230, 214, 248, 255), deep: new Color(208, 182, 238, 255), lip: new Color(169, 139, 200, 255), hi: new Color(247, 240, 255, 255), lipH: 6 },
+  locked: { face: new Color(228, 224, 216, 255), deep: new Color(212, 207, 198, 255), lip: new Color(183, 177, 166, 255), hi: new Color(244, 241, 234, 255), lipH: 4 },
+};
+
+const MUTED_FACE = {
+  face: new Color(221, 212, 230, 255),
+  deep: new Color(207, 196, 220, 255),
+  lip: new Color(181, 168, 196, 255),
+  hi: new Color(243, 238, 248, 210),
+  lipH: 5,
+};
+
+/**
+ * Plump candy shell: glossy top, solid bottom lip. No blur shadow —
+ * the lip is a second rounded rect so the board stays cheap to draw.
+ */
+export function paintKidShell(node: Node, tone: KidTone, muted = false): void {
+  const transform = node.getComponent(UITransform)!;
+  const w = transform.width;
+  const h = transform.height;
+  const look = muted ? MUTED_FACE : KID_FACE[tone];
+  const radius = Math.min(w > h * 1.45 ? h / 2 : Math.min(w, h) * 0.34, w / 2, h / 2);
+  const lip = look.lipH;
+  const graphics = node.getComponent(Graphics) ?? node.addComponent(Graphics);
+  graphics.clear();
+  graphics.fillColor = look.lip;
+  graphics.roundRect(-w / 2, -h / 2, w, h, radius);
+  graphics.fill();
+  graphics.fillColor = look.face;
+  graphics.roundRect(-w / 2, -h / 2 + lip, w, Math.max(1, h - lip), radius);
+  graphics.fill();
+  const shadeH = Math.max(4, (h - lip) * 0.22);
+  graphics.fillColor = look.deep;
+  graphics.roundRect(-w / 2, -h / 2 + lip, w, shadeH, Math.min(radius, shadeH / 2));
+  graphics.fill();
+  const band = Math.max(6, (h - lip) * 0.26);
+  const inset = Math.min(16, w * 0.12);
+  graphics.fillColor = new Color(look.hi.r, look.hi.g, look.hi.b, 185);
+  graphics.roundRect(-w / 2 + inset, h / 2 - band - 7, Math.max(4, w - inset * 2), band, band / 2);
+  graphics.fill();
+}
+
+function sx(x: number, scale: number): number {
+  return (x - 24) * scale;
+}
+
+function sy(y: number, scale: number): number {
+  return (24 - y) * scale;
+}
+
+function traceIcon(graphics: Graphics, cmds: DrawCmd[], scale: number): void {
+  for (const cmd of cmds) {
+    if (cmd.op === "M") graphics.moveTo(sx(cmd.x, scale), sy(cmd.y, scale));
+    else if (cmd.op === "L") graphics.lineTo(sx(cmd.x, scale), sy(cmd.y, scale));
+    else if (cmd.op === "Q") {
+      graphics.quadraticCurveTo(sx(cmd.cx, scale), sy(cmd.cy, scale), sx(cmd.x, scale), sy(cmd.y, scale));
+    } else if (cmd.op === "C") {
+      graphics.bezierCurveTo(
+        sx(cmd.c1x, scale),
+        sy(cmd.c1y, scale),
+        sx(cmd.c2x, scale),
+        sy(cmd.c2y, scale),
+        sx(cmd.x, scale),
+        sy(cmd.y, scale),
+      );
+    } else graphics.close();
+  }
+}
+
+/** Chunky rounded icon, same paths as the web SVG. */
+export function paintKidIcon(parent: Node, name: string, box: number, muted = false): Node {
+  const node = uiNode("ico", parent, box, box);
+  place(node, 0, 2);
+  const graphics = node.addComponent(Graphics);
+  const scale = box / 48;
+  const ink = muted ? INK_MUTED : INK;
+  graphics.lineCap = Graphics.LineCap.ROUND;
+  graphics.lineJoin = Graphics.LineJoin.ROUND;
+  const colorOf = (kind: "ink" | "hi" | undefined): Color => (kind === "hi" ? CREAM_HI : ink);
+  for (const part of iconParts(name)) {
+    if (part.k === "oval") {
+      const cx = sx(part.cx, scale);
+      const cy = sy(part.cy, scale);
+      const rx = part.rx * scale;
+      const ry = part.ry * scale;
+      graphics.lineWidth = (part.w ?? 4) * scale;
+      if (part.fill) {
+        graphics.fillColor = colorOf(part.fill);
+        graphics.ellipse(cx, cy, rx, ry);
+        graphics.fill();
+      }
+      if (part.stroke) {
+        graphics.strokeColor = colorOf(part.stroke);
+        graphics.ellipse(cx, cy, rx, ry);
+        graphics.stroke();
+      }
+      continue;
+    }
+    graphics.lineWidth = (part.w ?? 4.5) * scale;
+    const cmds = parseIconPath(part.d);
+    if (part.fill) {
+      graphics.fillColor = colorOf(part.fill);
+      traceIcon(graphics, cmds, scale);
+      graphics.fill();
+    }
+    if (part.stroke) {
+      graphics.strokeColor = colorOf(part.stroke);
+      traceIcon(graphics, cmds, scale);
+      graphics.stroke();
+    }
+  }
+  return node;
+}
+
+/** Press the shell down, then spring it back. The lip stays a solid offset, not a blur. */
+export function bindKidPress(node: Node, action: () => void): void {
+  const home = node.position.clone();
+  node.on(Node.EventType.TOUCH_START, (event: { propagationStopped: boolean }) => {
+    event.propagationStopped = true;
+    tween(node).stop();
+    tween(node).to(0.08, { position: new Vec3(home.x, home.y - 5, 0) }).start();
+  });
+  node.on(Node.EventType.TOUCH_CANCEL, (event: { propagationStopped: boolean }) => {
+    event.propagationStopped = true;
+    tween(node).stop();
+    tween(node).to(0.22, { position: home }, { easing: "backOut" }).start();
+  });
+  node.on(Node.EventType.TOUCH_END, (event: { propagationStopped: boolean }) => {
+    event.propagationStopped = true;
+    tween(node).stop();
+    if (node.isValid) node.setPosition(home);
+    action();
+  });
 }
 
 export const PALETTE = {

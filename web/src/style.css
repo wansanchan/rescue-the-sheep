@@ -42,15 +42,71 @@ button, input { font: inherit; color: inherit; }
 button {
   border: 0;
   cursor: pointer;
-  border-radius: 18px;
-  background: var(--orange);
-  min-height: 44px;
-  padding: 0 12px;
-  box-shadow: 0 4px 0 rgb(92 59 34 / 12%);
+  background: transparent;
+  padding: 0;
+  color: var(--ink);
 }
-button:active:not(.sheep) { transform: translateY(1px); }
 #app { min-height: 100dvh; display: flex; justify-content: center; }
-.stack button.blue { background: var(--blue); color: white; }
+
+/* Candy shells. The lip is a solid offset, not a blurred drop-shadow. */
+.kid {
+  --face: #ffc857;
+  --face-deep: #f09a22;
+  --hi: #ffe9ae;
+  --lip: #d47818;
+  --lip-h: 6px;
+  position: relative;
+  color: #5c3b22;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 78%) 0%, rgb(255 255 255 / 0%) 40%),
+    linear-gradient(180deg, var(--hi) 0%, var(--face) 46%, var(--face-deep) 100%);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 88%),
+    0 var(--lip-h) 0 var(--lip);
+  transition:
+    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.12s ease;
+}
+.kid.tone-sun { --face: #ffc857; --face-deep: #f09a22; --hi: #ffe9ae; --lip: #d47818; }
+.kid.tone-mint { --face: #8ed67a; --face-deep: #5cb85c; --hi: #d8f5c4; --lip: #3e9a4c; }
+.kid.tone-sky { --face: #8ecff5; --face-deep: #5aaee0; --hi: #dff4ff; --lip: #2f86c4; }
+.kid.tone-berry { --face: #ff9b8e; --face-deep: #f07274; --hi: #ffd5ce; --lip: #d45362; }
+.kid.tone-lavender { --face: #e6d6f8; --face-deep: #d0b6ee; --hi: #f7f0ff; --lip: #a98bc8; }
+.kid.is-muted {
+  --face: #ddd4e6;
+  --face-deep: #cfc4dc;
+  --hi: #f4eef8;
+  --lip: #b5a8c4;
+  color: #7a6d88;
+}
+.kid .ico {
+  width: 42px;
+  height: 42px;
+  display: block;
+  pointer-events: none;
+  flex: 0 0 auto;
+}
+.kid:active {
+  --lip-h: 1px;
+  transform: translateY(5px);
+}
+.kid:disabled,
+.kid:disabled:active {
+  --face: #e6e2da;
+  --face-deep: #d4cfc6;
+  --hi: #f3f0ea;
+  --lip: #c2bbb0;
+  --lip-h: 3px;
+  color: #9a9186;
+  transform: none;
+  animation: none;
+}
+.kid.hero-play { animation: play-float 1.7s ease-in-out infinite; }
+.kid.hero-play:active { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .kid.hero-play { animation: none; }
+}
 
 .stage {
   position: relative;
@@ -143,23 +199,27 @@ button:active:not(.sheep) { transform: translateY(1px); }
   justify-content: center;
 }
 .toolbar button {
+  flex: 0 0 auto;
   min-width: 0;
-  padding: 0 6px;
-  font-size: 15px;
+  padding: 0;
+  border-radius: 22px;
   white-space: nowrap;
 }
-.toolbar button, .modal button {
-  flex: 1 1 0;
-  max-width: none;
-  background: var(--cream);
-  font-weight: 700;
-  text-align: center;
+.toolbar .kid,
+.modal .kid,
+.sheet .kid,
+.stack .kid {
   display: flex;
   align-items: center;
   justify-content: center;
+  font-weight: 800;
 }
-.toolbar button.primary, .modal button.primary { background: var(--orange); }
-.toolbar button.quiet { background: var(--blue); color: white; }
+.toolbar .kid .ico,
+.select-head .kid .ico,
+.chip.kid .ico {
+  width: 58%;
+  height: 58%;
+}
 .board {
   background: linear-gradient(#f6d7a4, #e7bc78);
   border-radius: 28px;
@@ -286,7 +346,7 @@ button:active:not(.sheep) { transform: translateY(1px); }
   z-index: 3;
   animation: bob 0.8s ease-in-out infinite;
 }
-.title-screen, .select-screen, .advice {
+.title-screen, .select-screen {
   width: min(480px, 100%);
   margin: 0 auto;
   min-height: 100dvh;
@@ -298,7 +358,30 @@ button:active:not(.sheep) { transform: translateY(1px); }
   gap: 16px;
   padding: 24px 20px 32px;
 }
-.title-screen h1, .select-screen h1, .advice h1 {
+.title-screen.home {
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  justify-content: space-between;
+  gap: 8px;
+  padding:
+    calc(12px + env(safe-area-inset-top))
+    16px
+    calc(10px + env(safe-area-inset-bottom));
+}
+.title-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+}
+.title-screen h1, .select-screen h1 {
   margin: 0;
   width: 100%;
   text-align: center;
@@ -322,32 +405,36 @@ button:active:not(.sheep) { transform: translateY(1px); }
   animation: floaty 2.4s ease-in-out infinite;
   filter: drop-shadow(0 10px 0 rgb(90 60 20 / 12%));
 }
-.age-badge {
-  width: 84px;
-  height: 84px;
+.health-foot {
+  flex: 0 0 auto;
+  width: min(340px, 100%);
   margin: 0 auto;
-  border-radius: 50%;
-  background: var(--orange);
-  color: white;
-  display: grid;
-  place-items: center;
-  font-size: 32px;
+  padding: 8px 12px 9px;
+  border-radius: 20px;
+  background: rgb(255 248 230 / 78%);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 75%),
+    0 3px 0 rgb(176 130 60 / 14%);
+  color: #6a4630;
+}
+.health-foot .age-line {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #8a5a32;
+}
+.health-foot .health-title {
+  margin: 0;
+  font-size: 12px;
   font-weight: 800;
 }
-.age-pill {
-  margin: 0 auto;
-  min-height: 36px;
-  padding: 4px 14px;
-  border-radius: 999px;
-  background: var(--orange);
-  color: white;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.health-foot p {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
 }
-.advice { justify-content: center; gap: 12px; }
-.advice p { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.5; }
 .stack {
   display: flex;
   flex-direction: column;
@@ -360,13 +447,10 @@ button:active:not(.sheep) { transform: translateY(1px); }
   width: 100%;
   max-width: none;
   flex: 0 0 auto;
-  min-height: 56px;
+  min-height: 64px;
   font-size: 22px;
   font-weight: 800;
   text-align: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .select-screen { justify-content: flex-start; overflow: auto; }
 .select-head {
@@ -381,8 +465,12 @@ button:active:not(.sheep) { transform: translateY(1px); }
 .select-head .back {
   position: absolute;
   left: 0;
-  width: auto;
-  min-width: 88px;
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  min-height: 52px;
+  padding: 0;
+  border-radius: 18px;
   flex: 0 0 auto;
 }
 .grid {
@@ -399,13 +487,13 @@ button:active:not(.sheep) { transform: translateY(1px); }
   min-height: 0;
   font-size: 22px;
   font-weight: 800;
-  border-radius: 16px;
+  border-radius: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
 }
-.grid button:disabled { background: var(--locked); box-shadow: none; }
+.grid button:disabled { color: #9a9186; }
 .back-row { width: min(520px, 100%); display: flex; }
 .modal {
   position: absolute;
@@ -427,7 +515,7 @@ button:active:not(.sheep) { transform: translateY(1px); }
   align-items: center;
 }
 .sheet h2 { margin: 8px 0 12px; font-size: 32px; text-align: center; }
-.sheet button { width: 100%; max-width: none; min-height: 56px; font-size: 20px; font-weight: 800; }
+.sheet button { width: 100%; max-width: none; min-height: 64px; font-size: 20px; font-weight: 800; }
 .dust {
   position: absolute;
   width: 18px;
@@ -449,13 +537,13 @@ button:active:not(.sheep) { transform: translateY(1px); }
 .chip {
   position: absolute;
   z-index: 3;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--orange);
-  font-weight: 800;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 18px;
   padding: 0;
 }
+.chip.kid { position: absolute; }
 @keyframes shake {
   0%, 100% { transform: translateX(-50%) rotate(0); }
   25% { transform: translateX(calc(-50% - 8px)) rotate(-6deg); }
@@ -493,6 +581,22 @@ button:active:not(.sheep) { transform: translateY(1px); }
 }
 @keyframes floaty {
   50% { transform: translateY(-10px); }
+}
+@keyframes play-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@media (max-height: 700px) {
+  .title-screen.home .hero,
+  .title-screen.home .hero img { width: 104px; height: 104px; }
+  .title-screen.home h1 { font-size: 32px; }
+  .title-screen.home .stack { gap: 8px; }
+  .title-screen.home .stack .kid { min-height: 52px; }
+  .title-screen.home .stack .kid .ico { width: 34px; height: 34px; }
+  .health-foot { padding: 6px 10px 7px; }
+  .health-foot .age-line { font-size: 12px; }
+  .health-foot .health-title,
+  .health-foot p { font-size: 11px; line-height: 1.28; }
 }
 @keyframes twist {
   0% { transform: translateX(-50%) rotate(-16deg) scale(0.86); }

@@ -10,7 +10,7 @@ npm run build
 npm start
 ```
 
-浏览器打开 `http://127.0.0.1:4173`。`npm start` 监听 `0.0.0.0:4173`，同一局域网的手机用这台机器的地址加端口 `4173`。竖屏即可。已发布的网页在 <https://rescue-the-sheep.pages.dev/>。进入主页前会先看到《健康游戏忠告》和自评 8+。底部是空草地，没有广告。进度存在浏览器本地，键名 `rescue-sheep-save-v1`。音乐和音效可在设置里分开开关，对局里的「静音」会一起关掉。
+浏览器打开 `http://127.0.0.1:4173`。`npm start` 监听 `0.0.0.0:4173`，同一局域网的手机用这台机器的地址加端口 `4173`。竖屏即可。已发布的网页在 <https://rescue-the-sheep.pages.dev/>。打开网页就进入「解救小羊」标题页，居中正下方是《健康游戏忠告》和「适合3岁以上儿童游玩」。底部是空草地，没有广告。进度存在浏览器本地，键名 `rescue-sheep-save-v1`。音乐和音效可在设置里分开开关，对局里的「静音」会一起关掉。
 
 开发时也可以 `npm run dev`，端口 `5173`。
 
@@ -69,7 +69,7 @@ npm run check-levels
 
 构建配置里的 AppID 同样只是文档中的测试号。日常构建用编辑器面板即可。
 
-适龄提示建议按 8+ 由 Charles 在公众平台自行设置，见[微信适龄指引](https://developers.weixin.qq.com/minigame/introduction/guide/slts.html)。
+标题页写着「适合3岁以上儿童游玩」。公众平台的适龄提示由 Charles 自行设置，见[微信适龄指引](https://developers.weixin.qq.com/minigame/introduction/guide/slts.html)。
 
 ## 广告
 

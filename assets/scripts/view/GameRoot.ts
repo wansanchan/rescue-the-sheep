@@ -19,6 +19,7 @@ import {
 } from "cc";
 import { TrafficMainAds, parseAdConfig, type AdUnitConfig, type GrassNotice, type ScreenMetrics } from "../core/ads";
 import { COPY, HEALTH_LINES, ICON, levelTitle } from "../core/copy";
+import { toneForIcon } from "../core/icons";
 import { DELTA } from "../core/types";
 import { obstacleKind, parseLevelPack } from "../core/level";
 import { DESIGN_H, DESIGN_W, homeWaypoints, layoutPlay, rectCenter, segmentDir, type PlayLayout } from "../core/layout";
@@ -29,11 +30,11 @@ import { RunSet } from "../core/runs";
 import { Session } from "../core/session";
 import type { LevelDef, LevelPack, Sheep } from "../core/types";
 import { cocosStore, wechatAdFactory, wechatSafeBottomPx, wechatScreen } from "../platform/wechat";
-import { PALETTE, addLabel, addSprite, clear, onTap, paintRoad, paintRound, place, shake, uiNode } from "./ui";
+import { PALETTE, addLabel, addSprite, bindKidPress, clear, onTap, paintKidIcon, paintKidShell, paintRoad, paintRound, place, shake, uiNode } from "./ui";
 
 const { ccclass } = _decorator;
 
-type Screen = "advice" | "title" | "select" | "play";
+type Screen = "title" | "select" | "play";
 
 @ccclass("GameRoot")
 export class GameRoot extends Component {
@@ -92,7 +93,7 @@ export class GameRoot extends Component {
       onGrass: (notice) => this.onGrass(notice),
     });
     this.applyAudio();
-    this.showAdvice();
+    this.showTitle();
   }
 
   private loadJson(): Promise<void> {
@@ -157,31 +158,6 @@ export class GameRoot extends Component {
     return size;
   }
 
-  private showAdvice(): void {
-    this.leavePlay();
-    this.screen = "advice";
-    this.settingsOpen = false;
-    const { w, h } = this.fitRoot();
-    clear(this.root);
-    const bg = uiNode("sky", this.root, w, h);
-    paintRound(bg, PALETTE.sky, 0);
-    const badge = uiNode("age", this.root, 96, 96);
-    place(badge, 0, h * 0.28);
-    paintRound(badge, PALETTE.orange, 48);
-    addLabel(badge, COPY.ageMark, 40, PALETTE.white, 90, 90);
-    const title = addLabel(this.root, COPY.healthTitle, 36, PALETTE.ink, w - 64, 64);
-    place(title.node, 0, h * 0.16);
-    HEALTH_LINES.forEach((line, index) => {
-      const label = addLabel(this.root, line, 26, PALETTE.ink, w - 48, 40);
-      place(label.node, 0, h * 0.06 - index * Math.min(48, h * 0.05));
-    });
-    const note = uiNode("age-note", this.root, 180, 44);
-    place(note, 0, -h * 0.18);
-    paintRound(note, PALETTE.orange, 22);
-    addLabel(note, COPY.ageSelf, 22, PALETTE.white, 168, 40);
-    this.button(this.root, ICON.enter, 0, -h * 0.3, 280, 72, PALETTE.orange, () => this.showTitle());
-  }
-
   private showTitle(): void {
     this.leavePlay();
     this.screen = "title";
@@ -190,38 +166,56 @@ export class GameRoot extends Component {
     clear(this.root);
     const bg = uiNode("sky", this.root, w, h);
     paintRound(bg, PALETTE.sky, 0);
+    const footerH = Math.min(188, Math.max(150, Math.round(h * 0.18)));
+    this.drawHealthFooter(w, h, footerH);
     const data = this.progress.load();
-    const actions: Array<{ text: string; color: Color; run: () => void }> = [
-      { text: ICON.start, color: PALETTE.orange, run: () => this.showSelect() },
+    const actions: Array<{ icon: string; hero?: boolean; run: () => void }> = [
+      { icon: ICON.start, hero: true, run: () => this.showSelect() },
     ];
     if (data.resume || data.unlockedLevel > 1 || data.clearCount > 0) {
-      actions.push({ text: ICON.continue, color: PALETTE.blue, run: () => this.continueGame() });
+      actions.push({ icon: ICON.continue, run: () => this.continueGame() });
     }
-    actions.push({ text: ICON.settings, color: PALETTE.cream, run: () => this.toggleSettings() });
-    const heroSize = Math.min(200, h * 0.22);
-    const gap = 16;
-    const btnH = 68;
-    const block = heroSize + 72 + 44 + actions.length * btnH + gap * (2 + actions.length);
-    let cursor = block / 2;
+    actions.push({ icon: ICON.settings, run: () => this.toggleSettings() });
+    const top = h / 2 - 12;
+    const bottom = -h / 2 + footerH + 16;
+    const room = Math.max(1, top - bottom);
+    const gap = 12;
+    const btnH = Math.min(72, Math.max(56, Math.floor(room * 0.09)));
+    const titleH = Math.min(68, Math.max(48, Math.floor(room * 0.08)));
+    const chrome = titleH + actions.length * btnH + gap * (actions.length + 1);
+    const heroSize = Math.max(64, Math.min(200, Math.floor(room * 0.3), Math.max(64, room - chrome - 4)));
+    const block = heroSize + chrome;
+    let cursor = bottom + (room + Math.min(block, room)) / 2;
     const hero = this.frames.get("sheep_happy_D") ?? this.frames.get("sheep_idle_D");
     if (hero) {
       const picture = addSprite(this.root, hero, heroSize, heroSize);
       place(picture, 0, cursor - heroSize / 2);
     }
     cursor -= heroSize + gap;
-    const title = addLabel(this.root, COPY.title, 56, PALETTE.ink, w - 80, 72);
-    place(title.node, 0, cursor - 36);
-    cursor -= 72 + gap;
-    const pill = uiNode("age-pill", this.root, 168, 44);
-    place(pill, 0, cursor - 22);
-    paintRound(pill, PALETTE.orange, 22);
-    addLabel(pill, COPY.ageSelf, 22, PALETTE.white, 156, 40);
-    cursor -= 44 + gap;
+    const title = addLabel(this.root, COPY.title, Math.min(56, titleH - 8), PALETTE.ink, w - 80, titleH);
+    place(title.node, 0, cursor - titleH / 2);
+    cursor -= titleH + gap;
+    const btnW = Math.min(300, w - 80);
     for (const action of actions) {
-      this.button(this.root, action.text, 0, cursor - btnH / 2, Math.min(300, w - 80), btnH, action.color, action.run);
+      this.button(this.root, action.icon, 0, cursor - btnH / 2, btnW, btnH, action.run, { hero: action.hero });
       cursor -= btnH + gap;
     }
     this.applyAudio();
+  }
+
+  /** Age line plus the four-line notice, centered under the title buttons. */
+  private drawHealthFooter(screenW: number, screenH: number, footerH: number): void {
+    const plateW = Math.min(screenW - 36, 640);
+    const plate = uiNode("health", this.root, plateW, footerH);
+    place(plate, 0, -screenH / 2 + footerH / 2 + 8);
+    paintRound(plate, new Color(255, 248, 230, 206), 22);
+    const lines = [COPY.ageLine, COPY.healthTitle, ...HEALTH_LINES];
+    const lineH = (footerH - 18) / lines.length;
+    const sizes = [18, 15, 14, 14, 14, 14];
+    lines.forEach((line, index) => {
+      const label = addLabel(plate, line, sizes[index] ?? 14, PALETTE.ink, plateW - 24, lineH);
+      place(label.node, 0, footerH / 2 - 10 - lineH / 2 - index * lineH);
+    });
   }
 
   private toggleSettings(): void {
@@ -246,20 +240,20 @@ export class GameRoot extends Component {
     paintRound(panel, PALETTE.white, 28);
     const data = this.progress.load();
     addLabel(panel, COPY.settings, 36, PALETTE.ink, 400, 56).node.setPosition(0, 80, 0);
-    this.button(panel, data.musicOn ? ICON.musicOn : ICON.musicOff, 0, 10, 320, 64, PALETTE.cream, () => {
+    this.button(panel, data.musicOn ? ICON.musicOn : ICON.musicOff, 0, 10, 320, 64, () => {
       const next = this.progress.load();
       next.musicOn = !next.musicOn;
       this.progress.save(next);
       this.showTitle();
       this.toggleSettings();
-    });
-    this.button(panel, data.sfxOn ? ICON.sfxOn : ICON.sfxOff, 0, -70, 320, 64, PALETTE.cream, () => {
+    }, { muted: !data.musicOn });
+    this.button(panel, data.sfxOn ? ICON.sfxOn : ICON.sfxOff, 0, -70, 320, 64, () => {
       const next = this.progress.load();
       next.sfxOn = !next.sfxOn;
       this.progress.save(next);
       this.showTitle();
       this.toggleSettings();
-    });
+    }, { muted: !data.sfxOn });
   }
 
   private continueGame(): void {
@@ -280,7 +274,7 @@ export class GameRoot extends Component {
     paintRound(bg, PALETTE.sky, 0);
     const title = addLabel(this.root, COPY.title, 40, PALETTE.ink, w - 40, 56);
     place(title.node, 0, h / 2 - 48);
-    this.button(this.root, ICON.back, -w / 2 + 48, h / 2 - 48, 56, 56, PALETTE.cream, () => this.showTitle());
+    this.button(this.root, ICON.back, -w / 2 + 48, h / 2 - 48, 56, 56, () => this.showTitle());
     const cols = 5;
     const gap = 12;
     const rows = Math.ceil(this.pack.levels.length / cols);
@@ -305,10 +299,11 @@ export class GameRoot extends Component {
       const unlocked = this.progress.isUnlocked(level.id);
       const node = uiNode(`level-${level.id}`, this.root, cell, cell);
       place(node, originX + col * (cell + gap), originY - row * (cell + gap));
-      paintRound(node, unlocked ? PALETTE.orange : PALETTE.locked, 18);
-      addLabel(node, unlocked ? String(level.id) : "·", unlocked ? 36 : 28, PALETTE.ink, cell - 8, cell - 8);
+      paintKidShell(node, unlocked ? "sun" : "locked");
+      const label = addLabel(node, unlocked ? String(level.id) : "·", unlocked ? 36 : 28, PALETTE.ink, cell - 8, cell - 8);
+      place(label.node, 0, 2);
       if (unlocked) {
-        onTap(node, () => {
+        bindKidPress(node, () => {
           this.sfxOne("tap", 0.45);
           this.playLevel(level.id);
         });
@@ -461,16 +456,15 @@ export class GameRoot extends Component {
     place(bar, center.x, center.y);
     const audio = this.progress.load();
     const muted = !audio.musicOn && !audio.sfxOn;
-    const buttons: Array<{ text: string; color: Color; count?: number; action: () => void }> = [
-      { text: ICON.undo, color: PALETTE.cream, action: () => this.onUndo() },
-      { text: ICON.reset, color: PALETTE.cream, action: () => this.onReset() },
-      { text: ICON.back, color: PALETTE.blue, action: () => this.showSelect() },
-      { text: muted ? ICON.soundOff : ICON.soundOn, color: PALETTE.cream, action: () => this.onMute() },
+    const buttons: Array<{ icon: string; count?: number; muted?: boolean; action: () => void }> = [
+      { icon: ICON.undo, action: () => this.onUndo() },
+      { icon: ICON.reset, action: () => this.onReset() },
+      { icon: ICON.back, action: () => this.showSelect() },
+      { icon: muted ? ICON.soundOff : ICON.soundOn, muted, action: () => this.onMute() },
     ];
     if (showRotateButton(level.maxRotates, session.rotatesLeft)) {
       buttons.splice(2, 0, {
-        text: ICON.rotate,
-        color: PALETTE.orange,
+        icon: ICON.rotate,
         count: session.rotatesLeft,
         action: () => this.onRotate(),
       });
@@ -478,7 +472,7 @@ export class GameRoot extends Component {
     const gap = 8;
     const size = Math.max(36, Math.min(56, Math.floor((layout.toolbar.w - gap * (buttons.length - 1)) / buttons.length)));
     buttons.forEach((button, index) => {
-      const node = this.button(bar, button.text, 0, 0, size, size, button.color, button.action);
+      const node = this.button(bar, button.icon, 0, 0, size, size, button.action, { muted: button.muted });
       if (button.count !== undefined) {
         const badge = uiNode("count", node, 22, 22);
         paintRound(badge, PALETTE.white, 11);
@@ -540,7 +534,7 @@ export class GameRoot extends Component {
         session.selectedId === sheep.id &&
         showRotateButton(level.maxRotates, session.rotatesLeft)
       ) {
-        const chip = this.button(board, ICON.rotate, 0, 0, Math.max(36, cell * 0.46), Math.max(36, cell * 0.46), PALETTE.orange, () =>
+        const chip = this.button(board, ICON.rotate, 0, 0, Math.max(40, cell * 0.46), Math.max(40, cell * 0.46), () =>
           this.onRotate(),
         );
         place(
@@ -886,14 +880,14 @@ export class GameRoot extends Component {
     if (win) {
       const hasNext = this.level !== null && this.level.id < this.pack.levels.length;
       if (hasNext) {
-        this.button(panel, ICON.next, 0, -10, 280, 68, PALETTE.orange, () => void this.onNext());
+        this.button(panel, ICON.next, 0, -10, 280, 68, () => void this.onNext());
       } else {
-        this.button(panel, ICON.home, 0, -10, 280, 68, PALETTE.orange, () => this.showSelect());
+        this.button(panel, ICON.home, 0, -10, 280, 68, () => this.showSelect());
       }
-      this.button(panel, ICON.replay, 0, -100, 280, 64, PALETTE.cream, () => this.onReset());
+      this.button(panel, ICON.replay, 0, -100, 280, 64, () => this.onReset());
     } else {
-      this.button(panel, ICON.undo, 0, -10, 280, 68, PALETTE.orange, () => this.onUndo());
-      this.button(panel, ICON.reset, 0, -100, 280, 64, PALETTE.cream, () => this.onReset());
+      this.button(panel, ICON.undo, 0, -10, 280, 68, () => this.onUndo());
+      this.button(panel, ICON.reset, 0, -100, 280, 64, () => this.onReset());
     }
   }
 
@@ -997,32 +991,55 @@ export class GameRoot extends Component {
 
   private button(
     parent: Node,
-    text: string,
+    icon: string,
     x: number,
     y: number,
     w: number,
     h: number,
-    color: Color,
     action: () => void,
+    opts?: { muted?: boolean; hero?: boolean },
   ): Node {
-    const node = uiNode(`btn-${text}`, parent, w, h);
+    const node = uiNode(`btn-${icon}`, parent, w, h);
     place(node, x, y);
-    const plate = this.frames.get("ui_round");
-    if (plate) {
-      const sprite = node.addComponent(Sprite);
-      sprite.spriteFrame = plate;
-      sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-      sprite.color = color;
-      node.getComponent(UITransform)!.setContentSize(w, h);
-    } else {
-      paintRound(node, color, 18);
-    }
-    const glyphs = Array.from(text).length;
-    const fontSize = glyphs <= 3 ? Math.min(40, Math.floor(h * 0.62)) : Math.min(28, Math.floor(h * 0.4));
-    addLabel(node, text, fontSize, PALETTE.ink, w - 8, h - 8);
-    onTap(node, () => {
+    const muted = !!opts?.muted;
+    paintKidShell(node, toneForIcon(icon), muted);
+    const box = Math.min(w, h) * (w > h * 1.6 ? 0.56 : 0.58);
+    paintKidIcon(node, icon, box, muted);
+    const home = new Vec3(x, y, 0);
+    const bob = (): void => {
+      if (!opts?.hero || !node.isValid) return;
+      tween(node)
+        .repeatForever(
+          tween(node)
+            .to(0.85, { position: new Vec3(x, y + 6, 0) }, { easing: "sineInOut" })
+            .to(0.85, { position: home }, { easing: "sineInOut" }),
+        )
+        .start();
+    };
+    bob();
+    node.on(Node.EventType.TOUCH_START, (event: { propagationStopped: boolean }) => {
+      event.propagationStopped = true;
+      tween(node).stop();
+      tween(node).to(0.08, { position: new Vec3(x, y - 5, 0) }).start();
+    });
+    node.on(Node.EventType.TOUCH_CANCEL, (event: { propagationStopped: boolean }) => {
+      event.propagationStopped = true;
+      tween(node).stop();
+      tween(node)
+        .to(0.22, { position: home }, { easing: "backOut" })
+        .call(() => bob())
+        .start();
+    });
+    node.on(Node.EventType.TOUCH_END, (event: { propagationStopped: boolean }) => {
+      event.propagationStopped = true;
+      tween(node).stop();
       this.sfxOne("tap", 0.35);
       action();
+      if (!node.isValid) return;
+      tween(node)
+        .to(0.22, { position: home }, { easing: "backOut" })
+        .call(() => bob())
+        .start();
     });
     return node;
   }
