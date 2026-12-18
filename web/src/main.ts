@@ -2,13 +2,14 @@ import levels from "../../assets/resources/levels/levels.json";
 import baaUrl from "../../assets/resources/audio/baa.wav";
 import baaSoftUrl from "../../assets/resources/audio/baa-soft.wav";
 import bgmUrl from "../../assets/resources/audio/bgm.wav";
+import enterUrl from "../../assets/resources/audio/enter.wav";
 import successUrl from "../../assets/resources/audio/success.wav";
 import tapUrl from "../../assets/resources/audio/tap.wav";
 import trotUrl from "../../assets/resources/audio/trot.wav";
 import whooshUrl from "../../assets/resources/audio/whoosh.wav";
-import { COPY, HEALTH_LINES, levelTitle, rotateLabel } from "../../assets/scripts/core/copy";
+import { COPY, HEALTH_LINES, ICON, levelTitle, rotateLabel } from "../../assets/scripts/core/copy";
 import { obstacleKind, parseLevelPack } from "../../assets/scripts/core/level";
-import { homeWaypoints, layoutPlay, segmentDir, type PlayLayout, type Rect } from "../../assets/scripts/core/layout";
+import { homeWaypoints, layoutPlay, roadDecor, roadOutline, segmentDir, type PlayLayout, type Point, type Rect } from "../../assets/scripts/core/layout";
 import { Progress, type KeyValueStore, type ResumeState } from "../../assets/scripts/core/progress";
 import { showRotateButton } from "../../assets/scripts/core/rules";
 import { Session } from "../../assets/scripts/core/session";
@@ -45,7 +46,9 @@ let modal: "win" | "stuck" | null = null;
 let cancelRun: (() => void) | null = null;
 let winTimer = 0;
 let celebrated = false;
+let justHome = false;
 
+lockViewport();
 document.addEventListener("pointerdown", () => audio.unlock(), { once: true });
 window.addEventListener("resize", () => {
   if (!leaving) render();
@@ -80,10 +83,10 @@ function drawAdvice(): void {
   const note = document.createElement("div");
   note.className = "age-pill";
   note.textContent = COPY.ageSelf;
-  page.append(note, action(COPY.enter, "primary", () => {
+  page.append(note, action(ICON.enter, "primary", () => {
     screen = "title";
     render();
-  }));
+  }, COPY.enter));
   app.append(page);
 }
 
@@ -96,11 +99,11 @@ function drawTitle(): void {
   page.append(hero(), heading(COPY.title), badge);
   const stack = document.createElement("div");
   stack.className = "stack";
-  stack.append(action(COPY.start, "primary", () => openSelect()));
+  stack.append(action(ICON.start, "primary", () => openSelect(), COPY.start));
   if (data.resume || data.unlockedLevel > 1 || data.clearCount > 0) {
-    stack.append(action(COPY.continue, "primary blue", () => continueGame()));
+    stack.append(action(ICON.continue, "primary blue", () => continueGame(), COPY.continue));
   }
-  stack.append(action(COPY.settings, "", () => { screen = "settings"; render(); }));
+  stack.append(action(ICON.settings, "", () => { screen = "settings"; render(); }, COPY.settings));
   page.append(stack);
   app.append(page);
 }
@@ -111,19 +114,19 @@ function drawSettings(): void {
   page.append(heading(COPY.settings));
   const stack = document.createElement("div");
   stack.className = "stack";
-  stack.append(action(`${COPY.music} ${data.musicOn ? COPY.on : COPY.off}`, "", () => {
+  stack.append(action(data.musicOn ? ICON.musicOn : ICON.musicOff, "", () => {
     const next = progress.load();
     next.musicOn = !next.musicOn;
     progress.save(next);
     render();
-  }));
-    stack.append(action(`${COPY.sfx} ${data.sfxOn ? COPY.on : COPY.off}`, "", () => {
+  }, `${COPY.music} ${data.musicOn ? COPY.on : COPY.off}`));
+  stack.append(action(data.sfxOn ? ICON.sfxOn : ICON.sfxOff, "", () => {
     const next = progress.load();
     next.sfxOn = !next.sfxOn;
     progress.save(next);
     render();
-  }));
-  stack.append(action(COPY.back, "blue", () => { screen = "title"; render(); }));
+  }, `${COPY.sfx} ${data.sfxOn ? COPY.on : COPY.off}`));
+  stack.append(action(ICON.back, "blue", () => { screen = "title"; render(); }, COPY.back));
   page.append(stack);
   app.append(page);
 }
@@ -133,7 +136,7 @@ function drawSelect(): void {
   page.className = "select-screen";
   const row = document.createElement("div");
   row.className = "select-head";
-  const back = action(COPY.back, "back", () => { screen = "title"; render(); });
+  const back = action(ICON.back, "back", () => { screen = "title"; render(); }, COPY.back);
   row.append(back, heading(COPY.title));
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -174,7 +177,25 @@ function drawPlay(): void {
   const stage = document.createElement("div");
   stage.className = "stage";
   stage.style.width = `${view.w}px`;
-  drawPaths(stage, layout);
+  stage.style.height = `${view.h}px`;
+  stage.style.top = `${view.top}px`;
+  const meadow = document.createElement("div");
+  meadow.className = "meadow-back";
+  const meadowTop = Math.max(0, layout.pen.y + layout.pen.h - 6);
+  meadow.style.top = `${meadowTop}px`;
+  meadow.style.height = `${Math.max(0, view.h - meadowTop)}px`;
+  stage.append(meadow);
+  drawPaths(stage, layout, view.w, view.h);
+  const butterfly = document.createElement("i");
+  butterfly.className = "butterfly";
+  butterfly.style.left = "12%";
+  butterfly.style.top = `${Math.max(8, layout.board.y - 28)}px`;
+  const butterflyTwo = document.createElement("i");
+  butterflyTwo.className = "butterfly";
+  butterflyTwo.style.right = "10%";
+  butterflyTwo.style.top = `${layout.grass.y + 8}px`;
+  butterflyTwo.style.animationDelay = "0.8s";
+  stage.append(butterfly, butterflyTwo);
   const arrived = session.pen.filter((id) => id !== leaving?.id);
   const pen = region("pen", layout.pen);
   const penTitle = document.createElement("div");
@@ -191,6 +212,17 @@ function drawPlay(): void {
     face.title = id;
     faces.append(face);
   });
+  if (justHome) {
+    justHome = false;
+    for (const [dx, emoji] of [[-18, "♥"], [8, "★"], [22, "♥"]] as const) {
+      const heart = document.createElement("span");
+      heart.className = "heart";
+      heart.textContent = emoji;
+      heart.style.left = `calc(50% + ${dx}px)`;
+      heart.style.bottom = "28px";
+      pen.append(heart);
+    }
+  }
   pen.append(penTitle, faces);
   drawFence(pen, layout, !leaving && arrived.length === level.sheep.length && level.sheep.length > 0);
   stage.append(pen);
@@ -198,22 +230,43 @@ function drawPlay(): void {
   const bar = region("toolbar", layout.toolbar);
   const audioState = progress.load();
   const muted = !audioState.musicOn && !audioState.sfxOn;
-  const buttons: Array<{ label: string; className: string; run: () => void }> = [
-    { label: COPY.undo, className: "", run: onUndo },
-    { label: COPY.reset, className: "", run: onReset },
+  const buttons: Array<{ icon: string; label: string; className: string; count?: number; run: () => void }> = [
+    { icon: ICON.undo, label: COPY.undo, className: "", run: onUndo },
+    { icon: ICON.reset, label: COPY.reset, className: "", run: onReset },
   ];
   if (showRotateButton(level.maxRotates, session.rotatesLeft)) {
-    buttons.push({ label: rotateLabel(session.rotatesLeft), className: "primary", run: onRotate });
+    buttons.push({
+      icon: ICON.rotate,
+      label: rotateLabel(session.rotatesLeft),
+      className: "primary",
+      count: session.rotatesLeft,
+      run: onRotate,
+    });
   }
   buttons.push(
-    { label: COPY.back, className: "quiet", run: () => { screen = "select"; render(); } },
-    { label: muted ? COPY.sound : COPY.mute, className: "", run: onMute },
+    { icon: ICON.back, label: COPY.back, className: "quiet", run: () => { screen = "select"; render(); } },
+    { icon: muted ? ICON.soundOff : ICON.soundOn, label: muted ? COPY.sound : COPY.mute, className: "", run: onMute },
   );
+  const gap = 8;
+  const size = Math.max(36, Math.min(56, Math.floor((layout.toolbar.w - gap * (buttons.length - 1)) / buttons.length)));
   for (const item of buttons) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = item.className;
-    button.textContent = item.label;
+    button.textContent = item.icon;
+    button.setAttribute("aria-label", item.label);
+    button.style.flex = "0 0 auto";
+    button.style.width = `${size}px`;
+    button.style.height = `${size}px`;
+    button.style.minWidth = `${size}px`;
+    button.style.minHeight = `${size}px`;
+    button.style.fontSize = `${Math.round(size * 0.52)}px`;
+    if (item.count !== undefined) {
+      const badge = document.createElement("i");
+      badge.className = "count";
+      badge.textContent = String(item.count);
+      button.append(badge);
+    }
     button.addEventListener("click", () => {
       audio.tap();
       item.run();
@@ -261,7 +314,7 @@ function drawPlay(): void {
       ? { ...ghost, dir: leaving.dir }
       : { id: leaving.id, r: 0, c: 0, dir: leaving.dir };
     const node = sheepButton(current, cell, true);
-    node.classList.add("leaving", "run-home");
+    node.classList.add("leaving", "launch", "run-home");
     const local = sheepBox(current.c, current.r, cell);
     place(node, { x: layout.board.x + local.x, y: layout.board.y + local.y, w: local.w, h: local.h });
     stage.append(node);
@@ -288,7 +341,7 @@ function drawPlay(): void {
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "chip";
-      chip.textContent = "转";
+      chip.textContent = ICON.rotate;
       chip.setAttribute("aria-label", rotateLabel(session.rotatesLeft));
       const box = sheepBox(selected.c, selected.r, cell);
       chip.style.left = `${layout.board.x + box.x + box.w - 18}px`;
@@ -305,7 +358,9 @@ function drawPlay(): void {
 
   const grass = region("grass", layout.grass);
   grass.setAttribute("aria-hidden", "true");
+  decorateMeadow(grass);
   stage.append(grass);
+  if (celebrated) stage.append(drawConfetti());
 
   if (level.tutorial && !sawLeave) {
     const hint = document.createElement("div");
@@ -361,8 +416,19 @@ function sheepButton(sheep: Sheep, cell: number, ghost: boolean): HTMLButtonElem
   const picture = document.createElement("img");
   picture.alt = "";
   picture.src = textureUrl[`sheep_${state}_${sheep.dir}`] ?? textureUrl[`sheep_idle_${sheep.dir}`] ?? "";
-  picture.style.animationDelay = `${((sheep.r * 5 + sheep.c * 3) % 8) * 0.12}s`;
+  picture.style.animationDelay = `${((sheep.r * 5 + sheep.c * 3) % 8) * 0.18}s`;
   button.append(picture);
+  if (!ghost && shaking === sheep.id) {
+    const bubble = document.createElement("span");
+    bubble.className = "bubble";
+    bubble.textContent = "嗯？";
+    button.append(bubble);
+  }
+  if (!ghost && turnedId === sheep.id) {
+    const ring = document.createElement("span");
+    ring.className = "ring";
+    button.append(ring);
+  }
   button.setAttribute("aria-label", `${sheep.id} ${facing(sheep.dir)}`);
   place(button, sheepBox(sheep.c, sheep.r, cell));
   if (!ghost) {
@@ -381,7 +447,7 @@ function drawModal(kind: "win" | "stuck"): HTMLElement {
   sheet.append(title);
   if (kind === "win") {
     const hasNext = level !== null && level.id < pack.levels.length;
-    sheet.append(action(hasNext ? COPY.next : COPY.backToSelect, "primary", () => {
+    sheet.append(action(hasNext ? ICON.next : ICON.home, "primary", () => {
       modal = null;
       if (!level || !hasNext) {
         screen = "select";
@@ -389,11 +455,11 @@ function drawModal(kind: "win" | "stuck"): HTMLElement {
         return;
       }
       playLevel(level.id + 1);
-    }));
-    sheet.append(action(COPY.replay, "", () => { modal = null; onReset(); }));
+    }, hasNext ? COPY.next : COPY.backToSelect));
+    sheet.append(action(ICON.replay, "", () => { modal = null; onReset(); }, COPY.replay));
   } else {
-    sheet.append(action(COPY.undo, "primary", () => onUndo()));
-    sheet.append(action(COPY.reset, "", () => { modal = null; onReset(); }));
+    sheet.append(action(ICON.undo, "primary", () => onUndo(), COPY.undo));
+    sheet.append(action(ICON.reset, "", () => { modal = null; onReset(); }, COPY.reset));
   }
   overlay.append(sheet);
   overlay.addEventListener("click", (event) => event.stopPropagation());
@@ -413,7 +479,7 @@ function onTap(id: string): void {
         shaking = null;
         render();
       }
-    }, 240);
+    }, 720);
     return;
   }
   sawLeave = true;
@@ -547,50 +613,182 @@ function persist(): void {
   progress.save(data);
 }
 
-function viewport(): { w: number; h: number } {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const column = Math.min(width, Math.round(height * (720 / 1280)));
-  return { w: Math.max(280, column), h: height };
+function safeInset(edge: "top" | "bottom" | "left" | "right"): number {
+  const probe = document.createElement("div");
+  probe.style.cssText = `position:fixed;visibility:hidden;padding-${edge}:env(safe-area-inset-${edge})`;
+  document.body.append(probe);
+  const value = Number.parseFloat(getComputedStyle(probe).getPropertyValue(`padding-${edge}`)) || 0;
+  probe.remove();
+  return value;
 }
 
 function safeBottom(): number {
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)";
-  document.body.append(probe);
-  const value = Number.parseFloat(getComputedStyle(probe).paddingBottom) || 0;
-  probe.remove();
-  return value;
+  return safeInset("bottom");
+}
+
+function viewport(): { w: number; h: number; top: number } {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const top = safeInset("top");
+  const left = safeInset("left");
+  const right = safeInset("right");
+  return {
+    w: Math.max(1, width - left - right),
+    h: Math.max(1, height - top),
+    top,
+  };
+}
+
+/** Stop pinch-zoom, double-tap zoom, and page dragging without eating a single tap. */
+function lockViewport(): void {
+  const stop = (event: Event) => {
+    event.preventDefault();
+  };
+  for (const name of ["gesturestart", "gesturechange", "gestureend"]) {
+    document.addEventListener(name, stop, { passive: false });
+  }
+  document.addEventListener(
+    "touchmove",
+    (event) => {
+      if (event.cancelable) event.preventDefault();
+    },
+    { passive: false },
+  );
+  let lastTap = 0;
+  document.addEventListener(
+    "touchend",
+    (event) => {
+      const now = performance.now();
+      if (now - lastTap < 280 && event.cancelable) event.preventDefault();
+      lastTap = now;
+    },
+    { passive: false },
+  );
+  document.addEventListener(
+    "wheel",
+    (event) => {
+      if (event.ctrlKey) event.preventDefault();
+    },
+    { passive: false },
+  );
+  document.addEventListener("dblclick", (event) => event.preventDefault());
 }
 
 function cellBox(c: number, r: number, cell: number, inset: number): Rect {
   return { x: c * cell + inset / 2, y: r * cell + inset / 2, w: cell - inset, h: cell - inset };
 }
 
-/** Sheep button whose bottom edge is the feet, sitting on the grass tile. */
+/** Hit target on the grass circle, so the picture's center is the tile's center. */
 function sheepBox(c: number, r: number, cell: number): Rect {
-  const size = Math.round(Math.min(cell * 0.92, 112));
+  const size = Math.round(Math.min(Math.max(8, cell - 8), 112));
   return {
     x: c * cell + (cell - size) / 2,
-    y: (r + 1) * cell - size - 4,
+    y: r * cell + (cell - size) / 2,
     w: size,
     h: size,
   };
 }
 
-function drawPaths(stage: HTMLElement, layout: PlayLayout): void {
-  const legs: Array<[string, Rect]> = [
-    ["left", layout.paths.left],
-    ["right", layout.paths.right],
-    ["top", layout.paths.top],
-    ["bottom", layout.paths.bottom],
-  ];
-  for (const [name, rect] of legs) {
-    const lane = region("lane", rect);
-    lane.classList.add(`leg-${name}`);
-    lane.setAttribute("aria-hidden", "true");
-    stage.append(lane);
+function drawPaths(stage: HTMLElement, layout: PlayLayout, width: number, height: number): void {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "road");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  const edge = svgPath(roadOutline(layout.paths));
+  edge.setAttribute("fill", "none");
+  edge.setAttribute("stroke", "#8ed07a");
+  edge.setAttribute("stroke-width", "12");
+  edge.setAttribute("stroke-linejoin", "round");
+  edge.setAttribute("stroke-linecap", "round");
+  svg.append(edge);
+  const bands = [layout.paths.left, layout.paths.right, layout.paths.top, layout.paths.bottom];
+  for (const band of bands) {
+    svg.append(svgRect(band, "#f3d7ae"));
+    const mx = Math.min(band.w * 0.22, 10);
+    const my = Math.min(band.h * 0.22, 8);
+    if (band.w - mx * 2 >= 6 && band.h - my * 2 >= 6) {
+      svg.append(svgRect({ x: band.x + mx, y: band.y + my, w: band.w - mx * 2, h: band.h - my * 2 }, "#f8e6c4"));
+    }
   }
+  const decor = roadDecor(layout.paths);
+  for (const pebble of decor.pebbles) {
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    dot.setAttribute("cx", pebble.x.toFixed(1));
+    dot.setAttribute("cy", pebble.y.toFixed(1));
+    dot.setAttribute("r", pebble.r.toFixed(2));
+    dot.setAttribute("fill", pebble.light ? "#e7c89a" : "#c49a62");
+    svg.append(dot);
+  }
+  for (const post of decor.posts) {
+    const wood = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    wood.setAttribute("cx", post.x.toFixed(1));
+    wood.setAttribute("cy", post.y.toFixed(1));
+    wood.setAttribute("r", "3.4");
+    wood.setAttribute("fill", "#c4894a");
+    svg.append(wood);
+    const cap = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    cap.setAttribute("cx", (post.x - 0.8).toFixed(1));
+    cap.setAttribute("cy", (post.y - 0.8).toFixed(1));
+    cap.setAttribute("r", "1.2");
+    cap.setAttribute("fill", "#e2b27a");
+    svg.append(cap);
+  }
+  stage.append(svg);
+}
+
+function svgPath(points: Point[]): SVGPathElement {
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  const d = points.map((point, index) => `${index === 0 ? "M" : "L"}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ");
+  path.setAttribute("d", `${d} Z`);
+  return path;
+}
+
+function svgRect(rect: Rect, fill: string): SVGRectElement {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  node.setAttribute("x", rect.x.toFixed(1));
+  node.setAttribute("y", rect.y.toFixed(1));
+  node.setAttribute("width", Math.max(0, rect.w).toFixed(1));
+  node.setAttribute("height", Math.max(0, rect.h).toFixed(1));
+  node.setAttribute("fill", fill);
+  return node;
+}
+
+function decorateMeadow(grass: HTMLElement): void {
+  const spots: Array<[string, string, string]> = [
+    ["tuft", "8%", "34%"],
+    ["flower white", "20%", "48%"],
+    ["clover", "36%", "30%"],
+    ["flower pink", "52%", "52%"],
+    ["mushroom", "68%", "36%"],
+    ["flower yellow", "84%", "46%"],
+    ["tuft", "46%", "68%"],
+    ["clover", "90%", "62%"],
+  ];
+  spots.forEach(([className, left, top], index) => {
+    const node = document.createElement("i");
+    node.className = className;
+    node.style.left = left;
+    node.style.top = top;
+    node.style.animationDelay = `${index * 0.15}s`;
+    grass.append(node);
+  });
+}
+
+function drawConfetti(): HTMLElement {
+  const layer = document.createElement("div");
+  layer.className = "confetti-layer";
+  layer.setAttribute("aria-hidden", "true");
+  const colors = ["#ff8fab", "#ffe27a", "#8ed0ff", "#b8f0a0", "#fff", "#ffb703"];
+  for (let index = 0; index < 28; index += 1) {
+    const bit = document.createElement("i");
+    bit.className = "confetti";
+    bit.style.left = `${4 + ((index * 37) % 92)}%`;
+    bit.style.background = colors[index % colors.length] ?? "#fff";
+    bit.style.animationDelay = `${(index % 7) * 0.05}s`;
+    bit.style.transform = `rotate(${index * 18}deg)`;
+    layer.append(bit);
+  }
+  return layer;
 }
 
 function drawFence(pen: HTMLElement, layout: PlayLayout, closed: boolean): void {
@@ -658,16 +856,16 @@ function runHome(node: HTMLButtonElement, sheep: Sheep, layout: PlayLayout, cell
     }
   };
 
-  const placeFoot = (x: number, y: number) => {
+  const placeCenter = (x: number, y: number) => {
     node.style.left = `${x - box.w / 2}px`;
-    node.style.top = `${y - box.h}px`;
+    node.style.top = `${y - box.h / 2}px`;
     node.style.width = `${box.w}px`;
     node.style.height = `${box.h}px`;
   };
 
   applyDir(points.length > 1 ? segmentDir(points[0]!, points[1]!) : sheep.dir);
   const first = points[0];
-  if (first) placeFoot(first.x, first.y);
+  if (first) placeCenter(first.x, first.y);
 
   const finish = () => {
     if (!leaving || leaving.id !== sheep.id) return;
@@ -675,6 +873,8 @@ function runHome(node: HTMLButtonElement, sheep: Sheep, layout: PlayLayout, cell
     cancelRun = null;
     leaving = null;
     const won = Boolean(session?.isWin());
+    justHome = true;
+    audio.enter();
     if (won && level && !celebrated) {
       celebrated = true;
       progress.onWin(level.id, pack.levels.length);
@@ -711,7 +911,15 @@ function runHome(node: HTMLButtonElement, sheep: Sheep, layout: PlayLayout, cell
     const dist = Math.hypot(to.x - from.x, to.y - from.y);
     const dur = Math.max(170, (dist / speed) * 1000);
     const t = Math.min(1, (now - segStart) / dur);
-    placeFoot(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+    placeCenter(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+    if (Math.floor(now / 70) !== Math.floor((now - 16) / 70)) {
+      const puff = document.createElement("span");
+      puff.className = now % 140 < 70 ? "dust" : "spark";
+      puff.style.left = `${from.x + (to.x - from.x) * t - 6}px`;
+      puff.style.top = `${from.y + (to.y - from.y) * t - 8}px`;
+      node.parentElement?.append(puff);
+      window.setTimeout(() => puff.remove(), 480);
+    }
     if (t < 1) {
       frame = requestAnimationFrame(tick);
       return;
@@ -773,11 +981,12 @@ function ageBadge(text: string): HTMLElement {
   return node;
 }
 
-function action(label: string, className: string, run: () => void): HTMLButtonElement {
+function action(icon: string, className: string, run: () => void, label = icon): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
-  button.textContent = label;
+  button.textContent = icon;
+  button.setAttribute("aria-label", label);
   button.addEventListener("click", () => {
     audio.unlock();
     if (!className.includes("skip-tap")) audio.tap();
@@ -815,7 +1024,7 @@ class PastureAudio {
 
   constructor() {
     this.bgm.loop = true;
-    this.bgm.volume = 0.35;
+    this.bgm.volume = 0.24;
   }
 
   unlock(): void {
@@ -824,7 +1033,7 @@ class PastureAudio {
   }
 
   sync(data: { musicOn: boolean }): void {
-    this.bgm.volume = data.musicOn ? 0.35 : 0;
+    this.bgm.volume = data.musicOn ? 0.24 : 0;
     if (!this.unlocked || !data.musicOn) {
       this.bgm.pause();
       return;
@@ -833,29 +1042,35 @@ class PastureAudio {
   }
 
   tap(): void {
-    this.play(tapUrl, 0.45);
+    this.play(tapUrl, 0.38);
   }
 
   baa(soft: boolean): void {
-    this.play(soft ? baaSoftUrl : baaUrl, soft ? 0.35 : 0.6);
+    const rate = 0.94 + Math.random() * 0.12;
+    this.play(soft ? baaSoftUrl : baaUrl, soft ? 0.28 : 0.46, rate);
   }
 
   whoosh(): void {
-    this.play(whooshUrl, 0.45);
+    this.play(whooshUrl, 0.32);
   }
 
   trot(): void {
-    this.play(trotUrl, 0.7);
+    this.play(trotUrl, 0.36);
+  }
+
+  enter(): void {
+    this.play(enterUrl, 0.42, 0.98 + Math.random() * 0.06);
   }
 
   success(): void {
-    this.play(successUrl, 0.7);
+    this.play(successUrl, 0.5);
   }
 
-  private play(url: string, volume: number): void {
+  private play(url: string, volume: number, rate = 1): void {
     if (!progress.load().sfxOn) return;
     const clip = new Audio(url);
     clip.volume = volume;
+    clip.playbackRate = rate;
     void clip.play().catch(() => undefined);
   }
 }

@@ -11,6 +11,7 @@ import {
   Vec3,
   tween,
 } from "cc";
+import { roadDecor, roadOutline, type PlayPaths } from "../core/layout";
 
 export function uiNode(name: string, parent: Node, w: number, h: number): Node {
   const node = new Node(name);
@@ -37,6 +38,51 @@ export function paintRound(node: Node, color: Color, radius: number): void {
     graphics.roundRect(-w / 2, -h / 2, w, h, Math.min(radius, w / 2, h / 2));
   }
   graphics.fill();
+}
+
+/** One dirt path. Side lanes own the corners, so nothing is drawn twice. */
+export function paintRoad(parent: Node, screenW: number, screenH: number, paths: PlayPaths): void {
+  const node = uiNode("road", parent, screenW, screenH);
+  const graphics = node.addComponent(Graphics);
+  const xOf = (x: number) => x - screenW / 2;
+  const yOf = (y: number) => screenH / 2 - y;
+  const outline = roadOutline(paths);
+  graphics.lineWidth = 12;
+  graphics.strokeColor = new Color(142, 208, 122, 255);
+  graphics.lineJoin = Graphics.LineJoin.ROUND;
+  graphics.lineCap = Graphics.LineCap.ROUND;
+  const first = outline[0];
+  if (first) {
+    graphics.moveTo(xOf(first.x), yOf(first.y));
+    for (const point of outline.slice(1)) graphics.lineTo(xOf(point.x), yOf(point.y));
+    graphics.close();
+    graphics.stroke();
+  }
+  const bands = [paths.left, paths.right, paths.top, paths.bottom];
+  graphics.fillColor = new Color(243, 215, 174, 255);
+  for (const band of bands) {
+    graphics.rect(xOf(band.x) - 0.5, yOf(band.y + band.h) - 0.5, band.w + 1, band.h + 1);
+    graphics.fill();
+  }
+  graphics.fillColor = new Color(248, 230, 196, 255);
+  for (const band of bands) {
+    const mx = Math.min(band.w * 0.22, 10);
+    const my = Math.min(band.h * 0.22, 8);
+    if (band.w - mx * 2 < 6 || band.h - my * 2 < 6) continue;
+    graphics.rect(xOf(band.x + mx), yOf(band.y + band.h - my), band.w - mx * 2, band.h - my * 2);
+    graphics.fill();
+  }
+  const decor = roadDecor(paths);
+  for (const pebble of decor.pebbles) {
+    graphics.fillColor = pebble.light ? new Color(240, 215, 176, 255) : new Color(215, 177, 132, 255);
+    graphics.circle(xOf(pebble.x), yOf(pebble.y), pebble.r);
+    graphics.fill();
+  }
+  graphics.fillColor = new Color(196, 137, 74, 255);
+  for (const post of decor.posts) {
+    graphics.circle(xOf(post.x), yOf(post.y), 3.4);
+    graphics.fill();
+  }
 }
 
 export function addLabel(
