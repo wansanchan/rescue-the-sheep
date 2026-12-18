@@ -173,10 +173,30 @@ button:active { transform: translateY(1px); }
   justify-content: center;
 }
 .toolbar button {
+  position: relative;
+  flex: 0 0 auto;
   min-width: 0;
-  padding: 0 6px;
-  font-size: 15px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 1;
   white-space: nowrap;
+}
+.toolbar button .count {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 16px;
+  pointer-events: none;
 }
 .toolbar button, .modal button {
   flex: 1 1 0;
@@ -226,19 +246,22 @@ button:active { transform: translateY(1px); }
   position: absolute;
   display: grid;
   place-items: center;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
 }
 .sheep img {
   position: absolute;
-  width: 152%;
-  height: 152%;
+  width: 162%;
+  height: 162%;
   left: 50%;
-  bottom: -39%;
+  top: 50%;
   object-fit: contain;
+  object-position: center;
   pointer-events: none;
   display: block;
-  transform: translateX(-50%);
-  transform-origin: 50% 80%;
+  transform: translate(-50%, -50%);
+  transform-origin: 50% 50%;
   filter: drop-shadow(0 3px 0 rgb(80 60 20 / 18%)) drop-shadow(0 8px 6px rgb(60 90 30 / 16%));
 }
 .sheep::after {
@@ -269,10 +292,7 @@ button:active { transform: translateY(1px); }
 .sheep.turned img { animation: twist 0.42s cubic-bezier(0.2, 1.4, 0.3, 1); }
 .ring {
   position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: 8%;
-  height: 46%;
+  inset: 6%;
   border-radius: 50%;
   border: 3px solid #ffe27a;
   pointer-events: none;
@@ -487,6 +507,7 @@ button:active { transform: translateY(1px); }
   justify-content: center;
 }
 .advice { justify-content: center; gap: 12px; }
+.advice > button { min-height: 64px; min-width: 160px; font-size: 34px; line-height: 1; }
 .advice p { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.5; }
 .stack {
   display: flex;
@@ -500,9 +521,10 @@ button:active { transform: translateY(1px); }
   width: 100%;
   max-width: none;
   flex: 0 0 auto;
-  min-height: 56px;
-  font-size: 22px;
+  min-height: 64px;
+  font-size: 36px;
   font-weight: 800;
+  line-height: 1;
   text-align: center;
   display: flex;
   align-items: center;
@@ -521,8 +543,12 @@ button:active { transform: translateY(1px); }
 .select-head .back {
   position: absolute;
   left: 0;
-  width: auto;
-  min-width: 88px;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 22px;
   flex: 0 0 auto;
 }
 .grid {
@@ -571,7 +597,7 @@ button:active { transform: translateY(1px); }
   align-items: center;
 }
 .sheet h2 { margin: 8px 0 12px; font-size: 32px; text-align: center; }
-.sheet button { width: 100%; max-width: none; min-height: 56px; font-size: 20px; font-weight: 800; }
+.sheet button { width: 100%; max-width: none; min-height: 64px; font-size: 34px; font-weight: 800; line-height: 1; }
 .dust {
   position: absolute;
   width: 18px;
@@ -595,9 +621,12 @@ button:active { transform: translateY(1px); }
   z-index: 3;
   width: 44px;
   height: 44px;
+  min-height: 44px;
   border-radius: 50%;
   background: var(--orange);
+  font-size: 22px;
   font-weight: 800;
+  line-height: 1;
   padding: 0;
 }
 @keyframes bob {
@@ -615,49 +644,49 @@ button:active { transform: translateY(1px); }
   50% { transform: translateY(-10px); }
 }
 @keyframes twist {
-  0% { transform: translateX(-50%) rotate(-22deg) scale(0.84, 1.12); }
-  55% { transform: translateX(-50%) rotate(12deg) scale(1.08, 0.92); }
-  100% { transform: translateX(-50%) rotate(0) scale(1); }
+  0% { transform: translate(-50%, -50%) rotate(-22deg) scale(0.84, 1.12); }
+  55% { transform: translate(-50%, -50%) rotate(12deg) scale(1.08, 0.92); }
+  100% { transform: translate(-50%, -50%) rotate(0) scale(1); }
 }
 @keyframes idle-d {
-  0%, 100% { transform: translateX(-50%) scale(1, 1) rotate(0); }
-  35% { transform: translateX(-50%) scale(1.035, 0.965); }
-  48% { transform: translateX(-50%) scale(1.02, 0.98) rotate(-2deg); }
-  62% { transform: translateX(-50%) scale(1.01, 0.99) rotate(2deg); }
-  78% { transform: translateX(-50%) scale(0.99, 1.02); }
+  0%, 100% { transform: translate(-50%, -50%) scale(1, 1) rotate(0); }
+  35% { transform: translate(-50%, -50%) scale(1.035, 0.965); }
+  48% { transform: translate(-50%, -50%) scale(1.02, 0.98) rotate(-2deg); }
+  62% { transform: translate(-50%, -50%) scale(1.01, 0.99) rotate(2deg); }
+  78% { transform: translate(-50%, -50%) scale(0.99, 1.02); }
 }
 @keyframes idle-u {
-  0%, 100% { transform: translateX(-50%) scale(1, 1); }
-  40% { transform: translateX(-50%) scale(1.04, 0.96) rotate(-1.5deg); }
-  70% { transform: translateX(-50%) scale(0.98, 1.03) rotate(1.5deg); }
+  0%, 100% { transform: translate(-50%, -50%) scale(1, 1); }
+  40% { transform: translate(-50%, -50%) scale(1.04, 0.96) rotate(-1.5deg); }
+  70% { transform: translate(-50%, -50%) scale(0.98, 1.03) rotate(1.5deg); }
 }
 @keyframes idle-l {
-  0%, 100% { transform: translateX(-50%) rotate(0) scale(1, 1); }
-  30% { transform: translateX(-50%) rotate(-8deg) scale(1.03, 0.97); }
-  55% { transform: translateX(-50%) rotate(-10deg) scale(1.02, 0.98); }
-  80% { transform: translateX(-50%) rotate(-2deg) scale(1, 1); }
+  0%, 100% { transform: translate(-50%, -50%) rotate(0) scale(1, 1); }
+  30% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.03, 0.97); }
+  55% { transform: translate(-50%, -50%) rotate(-10deg) scale(1.02, 0.98); }
+  80% { transform: translate(-50%, -50%) rotate(-2deg) scale(1, 1); }
 }
 @keyframes idle-r {
-  0%, 100% { transform: translateX(-50%) rotate(0) scale(1, 1); }
-  30% { transform: translateX(-50%) rotate(8deg) scale(1.03, 0.97); }
-  55% { transform: translateX(-50%) rotate(10deg) scale(1.02, 0.98); }
-  80% { transform: translateX(-50%) rotate(2deg) scale(1, 1); }
+  0%, 100% { transform: translate(-50%, -50%) rotate(0) scale(1, 1); }
+  30% { transform: translate(-50%, -50%) rotate(8deg) scale(1.03, 0.97); }
+  55% { transform: translate(-50%, -50%) rotate(10deg) scale(1.02, 0.98); }
+  80% { transform: translate(-50%, -50%) rotate(2deg) scale(1, 1); }
 }
 @keyframes squash-go {
-  0% { transform: translateX(-50%) scale(1.2, 0.78); }
-  45% { transform: translateX(-50%) translateY(-16%) scale(0.9, 1.18); }
-  100% { transform: translateX(-50%) scale(1, 1); }
+  0% { transform: translate(-50%, -50%) scale(1.2, 0.78); }
+  45% { transform: translate(-50%, calc(-50% - 16%)) scale(0.9, 1.18); }
+  100% { transform: translate(-50%, -50%) scale(1, 1); }
 }
 @keyframes nod {
-  0%, 100% { transform: translateX(-50%) rotate(0); }
-  20% { transform: translateX(calc(-50% - 7px)) rotate(-12deg); }
-  40% { transform: translateX(calc(-50% + 7px)) rotate(10deg); }
-  60% { transform: translateX(calc(-50% - 4px)) rotate(-6deg); }
-  80% { transform: translateX(-50%) rotate(2deg); }
+  0%, 100% { transform: translate(-50%, -50%) rotate(0); }
+  20% { transform: translate(calc(-50% - 7px), -50%) rotate(-12deg); }
+  40% { transform: translate(calc(-50% + 7px), -50%) rotate(10deg); }
+  60% { transform: translate(calc(-50% - 4px), -50%) rotate(-6deg); }
+  80% { transform: translate(-50%, -50%) rotate(2deg); }
 }
 @keyframes trot-bob {
-  0%, 100% { transform: translateX(-50%) translateY(0) rotate(-4deg) scale(1.04, 0.96); }
-  50% { transform: translateX(-50%) translateY(-12%) rotate(4deg) scale(0.96, 1.08); }
+  0%, 100% { transform: translate(-50%, -50%) rotate(-4deg) scale(1.04, 0.96); }
+  50% { transform: translate(-50%, calc(-50% - 12%)) rotate(4deg) scale(0.96, 1.08); }
 }
 @keyframes ring-pop {
   0% { transform: scale(0.4); opacity: 0.9; }
@@ -690,7 +719,7 @@ button:active { transform: translateY(1px); }
 @media (max-height: 700px) {
   .hero, .hero img { width: 112px; height: 112px; }
   .title-screen h1, .advice h1 { font-size: 32px; }
-  .stack button { min-height: 46px; font-size: 18px; }
+  .stack button { min-height: 52px; font-size: 30px; }
   .advice p { font-size: 16px; }
   .age-badge { width: 64px; height: 64px; font-size: 24px; }
 }

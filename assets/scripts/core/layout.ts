@@ -179,8 +179,9 @@ function pack(
 }
 
 /**
- * Foot positions, in screen space, for a rescued sheep.
- * The sheep leaves along its facing, then follows the side lane up into a gate.
+ * Center of the sheep, in screen space, as it runs home.
+ * The picture sits on the grass circle's center, so the path tracks that
+ * same point: out along its facing, then up a side lane into a gate.
  * Every bend is a right angle so the run stays on the path.
  */
 export function homeWaypoints(input: {
@@ -194,7 +195,7 @@ export function homeWaypoints(input: {
 }): Point[] {
   const start = {
     x: input.board.x + (input.col + 0.5) * input.cell,
-    y: input.board.y + (input.row + 1) * input.cell - 4,
+    y: input.board.y + (input.row + 0.5) * input.cell,
   };
   const leftX = input.paths.left.x + input.paths.left.w / 2;
   const rightX = input.paths.right.x + input.paths.right.w / 2;

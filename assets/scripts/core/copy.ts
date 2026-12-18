@@ -42,6 +42,27 @@ export function rotateLabel(left: number): string {
   return `转向 ×${left}`;
 }
 
+/** Picture buttons. The words stay in COPY for labels a screen reader can say. */
+export const ICON = {
+  start: "▶️",
+  continue: "⏩",
+  settings: "⚙️",
+  musicOn: "🎵",
+  musicOff: "🔇",
+  sfxOn: "🔔",
+  sfxOff: "🔕",
+  back: "⬅️",
+  home: "🏠",
+  undo: "↩️",
+  reset: "🔄",
+  rotate: "🔃",
+  next: "➡️",
+  replay: "🔁",
+  enter: "▶️",
+  soundOn: "🔊",
+  soundOff: "🔇",
+} as const;
+
 export function levelTitle(id: number): string {
   return `第 ${id} 关`;
 }
