@@ -9,6 +9,7 @@ import {
   ResolutionPolicy,
   Sprite,
   SpriteFrame,
+  Label,
   UIOpacity,
   UITransform,
   Vec3,
@@ -22,7 +23,9 @@ import { DELTA } from "../core/types";
 import { obstacleKind, parseLevelPack } from "../core/level";
 import { DESIGN_H, DESIGN_W, homeWaypoints, layoutPlay, rectCenter, segmentDir, type PlayLayout } from "../core/layout";
 import { Progress, type ResumeState } from "../core/progress";
+import { textureKey } from "../core/pose";
 import { showRotateButton } from "../core/rules";
+import { RunSet } from "../core/runs";
 import { Session } from "../core/session";
 import type { LevelDef, LevelPack, Sheep } from "../core/types";
 import { cocosStore, wechatAdFactory, wechatSafeBottomPx, wechatScreen } from "../platform/wechat";
@@ -53,6 +56,12 @@ export class GameRoot extends Component {
   private turnedId: string | null = null;
   private bgm: AudioSource | null = null;
   private sfx: AudioSource | null = null;
+  private readonly runs = new RunSet();
+  private epoch = 0;
+  private readonly stops: Array<() => void> = [];
+  private celebrated = false;
+  private dustCount = 0;
+  private penLabel: Label | null = null;
 
   onLoad(): void {
     view.setDesignResolutionSize(DESIGN_W, DESIGN_H, ResolutionPolicy.FIXED_WIDTH);
@@ -313,6 +322,8 @@ export class GameRoot extends Component {
       this.showSelect();
       return;
     }
+    this.stopRuns();
+    this.celebrated = false;
     this.level = level;
     this.session = new Session(level);
     this.sawLeave = false;
@@ -350,6 +361,7 @@ export class GameRoot extends Component {
   }
 
   private renderPlay(): void {
+    this.stopRuns();
     if (!this.session || !this.level || this.screen !== "play") return;
     const session = this.session;
     const level = this.level;
@@ -375,7 +387,7 @@ export class GameRoot extends Component {
     this.drawToolbar(layout, w, h, session, level);
     this.drawBoard(layout, w, h, session, level);
     this.drawGrass(layout, w, h);
-    if (session.isStuck()) this.showModal(COPY.stuck, false);
+    if (this.runs.size === 0 && session.isStuck()) this.showModal(COPY.stuck, false);
     else if (session.suggestRotate()) {
       const hint = addLabel(this.root, COPY.tryRotate, 28, PALETTE.ink, w - 80, 40);
       const center = rectCenter(
@@ -392,11 +404,8 @@ export class GameRoot extends Component {
     const pen = uiNode("pen", this.root, layout.pen.w, layout.pen.h);
     place(pen, center.x, center.y);
     paintRound(pen, new Color(198, 220, 120, 255), 18);
-    addLabel(pen, `${COPY.pen} ${session.pen.length}`, 28, PALETTE.ink, layout.pen.w - 24, 36).node.setPosition(
-      0,
-      layout.pen.h / 2 - 24,
-      0,
-    );
+    this.penLabel = addLabel(pen, `${COPY.pen} ${this.runs.arrived(session.pen).length}`, 28, PALETTE.ink, layout.pen.w - 24, 36);
+    this.penLabel.node.setPosition(0, layout.pen.h / 2 - 24, 0);
     const railH = Math.max(52, layout.pen.h * 0.4);
     const shown = session.pen.slice(-6);
     const icon = Math.min(56, Math.max(36, layout.pen.h * 0.28));
@@ -586,79 +595,136 @@ export class GameRoot extends Component {
     });
   }
 
-  private async onTapSheep(id: string): Promise<void> {
+  private onTapSheep(id: string): void {
     const session = this.session;
-    if (!session || session.busy) return;
+    if (!session || session.busy || this.runs.has(id)) return;
     const result = session.tap(id);
     if (result.kind === "ignored") return;
     if (result.kind === "blocked") {
       this.sfxOne("baa-soft", 0.28, 0.94 + Math.random() * 0.12);
+      this.flashBlocked(id, result.sheep.dir);
       const node = this.sheepNodes.get(id);
-      if (node) {
-        const blocked = this.frames.get(`sheep_blocked_${result.sheep.dir}`);
-        shake(node);
-        const sprite = node.getComponent(Sprite);
-        if (blocked && sprite) sprite.spriteFrame = blocked;
-        const parent = node.parent;
-        if (parent) {
-          const bubble = addLabel(parent, "嗯？", 22, PALETTE.ink, 64, 32);
-          place(bubble.node, node.position.x, node.position.y + 36);
-          this.scheduleOnce(() => bubble.node.destroy(), 0.7);
-        }
+      const parent = node?.parent;
+      if (node && parent) {
+        const bubble = addLabel(parent, "嗯？", 22, PALETTE.ink, 64, 32);
+        place(bubble.node, node.position.x, node.position.y + 36);
+        this.scheduleOnce(() => bubble.node.destroy(), 0.7);
       }
-      if (result.blocker && this.level) {
-        this.flashBlocker(result.blocker.r, result.blocker.c);
-      }
+      if (result.blocker && this.level) this.flashBlocker(result.blocker.r, result.blocker.c);
       return;
     }
+    if (!this.runs.start(id)) return;
     this.sawLeave = true;
     this.sfxOne("baa", 0.46, 0.94 + Math.random() * 0.12);
-    session.setBusy(true);
-    try {
-      const node = this.sheepNodes.get(id);
-      if (node) {
-        const run = this.frames.get(`sheep_run_${result.sheep.dir}`);
-        const sprite = node.getComponent(Sprite);
-        if (run && sprite) sprite.spriteFrame = run;
-        this.kickDust(node, result.sheep.dir);
-        this.sfxOne("trot", 0.4);
-        const host = this.fitRoot();
-        const layout = layoutPlay({
-          screenW: host.w,
-          screenH: host.h,
-          cols: this.level?.width ?? 1,
-          rows: this.level?.height ?? 1,
-          bannerHeight: this.bannerDesign,
-          safeBottom: wechatSafeBottomPx() * this.frameScale(),
-        });
-        await this.runHome(node, result.sheep, layout, host.w, host.h);
-        this.sfxOne("enter", 0.42, 0.98 + Math.random() * 0.06);
-      }
-    } finally {
-      this.persist();
-      if (session.isWin()) {
-        session.setBusy(true);
-        this.renderPlay();
-        this.drawCelebration();
-        this.scheduleOnce(() => {
-          if (!this.session?.isWin() || this.screen !== "play") {
-            this.session?.setBusy(false);
-            return;
-          }
-          this.session.setBusy(false);
-          this.showWin();
-        }, 0.7);
-      } else {
-        session.setBusy(false);
-        this.renderPlay();
-      }
+    const node = this.sheepNodes.get(id);
+    if (!node?.isValid) {
+      this.runs.finish(id);
+      this.afterRuns();
+      return;
     }
+    node.off(Node.EventType.TOUCH_END);
+    const run = this.frames.get(textureKey("run", result.sheep.dir));
+    const sprite = node.getComponent(Sprite);
+    if (run && sprite) sprite.spriteFrame = run;
+    this.kickDust(node, result.sheep.dir);
+    this.sfxOne("trot", 0.7);
+    const host = this.fitRoot();
+    const layout = layoutPlay({
+      screenW: host.w,
+      screenH: host.h,
+      cols: this.level?.width ?? 1,
+      rows: this.level?.height ?? 1,
+      bannerHeight: this.bannerDesign,
+      safeBottom: wechatSafeBottomPx() * this.frameScale(),
+    });
+    const epoch = this.epoch;
+    const handle = this.runHome(node, result.sheep, layout, host.w, host.h);
+    this.stops.push(handle.stop);
+    void handle.done.then(() => {
+      const index = this.stops.indexOf(handle.stop);
+      if (index >= 0) this.stops.splice(index, 1);
+      if (epoch !== this.epoch || !this.runs.has(id)) return;
+      this.runs.finish(id);
+      this.sheepNodes.delete(id);
+      if (node.isValid) node.destroy();
+      this.sfxOne("enter", 0.42, 0.98 + Math.random() * 0.06);
+      this.persist();
+      this.afterRuns();
+    });
   }
 
-  private runHome(node: Node, sheep: Sheep, layout: PlayLayout, screenW: number, screenH: number): Promise<void> {
+  private flashBlocked(id: string, dir: Sheep["dir"]): void {
+    const node = this.sheepNodes.get(id);
+    if (!node?.isValid) return;
+    const sprite = node.getComponent(Sprite);
+    const blocked = this.frames.get(textureKey("blocked", dir));
+    const idle = this.frames.get(textureKey("idle", dir));
+    if (sprite && blocked) sprite.spriteFrame = blocked;
+    shake(node);
+    const epoch = this.epoch;
+    setTimeout(() => {
+      if (epoch !== this.epoch || !sprite?.isValid || this.runs.has(id)) return;
+      if (idle && blocked && sprite.spriteFrame === blocked) sprite.spriteFrame = idle;
+    }, 240);
+  }
+
+  private afterRuns(): void {
+    const session = this.session;
+    if (!session || this.screen !== "play") return;
+    if (this.runs.readyToCelebrate(session.isWin())) {
+      this.celebrate();
+      return;
+    }
+    if (this.runs.size === 0) {
+      this.renderPlay();
+      return;
+    }
+    this.patchPen();
+  }
+
+  private patchPen(): void {
+    if (!this.penLabel?.isValid || !this.session) return;
+    this.penLabel.string = `${COPY.pen} ${this.runs.arrived(this.session.pen).length}`;
+  }
+
+  private patchSheep(id: string, dir: Sheep["dir"]): void {
+    const node = this.sheepNodes.get(id);
+    const frame = this.frames.get(textureKey("idle", dir));
+    const sprite = node?.getComponent(Sprite);
+    if (frame && sprite) sprite.spriteFrame = frame;
+  }
+
+  private stopRuns(): void {
+    this.epoch += 1;
+    const stops = this.stops.splice(0, this.stops.length);
+    for (const stop of stops) stop();
+    this.runs.clear();
+  }
+
+  private celebrate(): void {
+    if (this.celebrated || !this.session?.isWin() || this.runs.size !== 0 || !this.level) return;
+    this.celebrated = true;
+    this.session.setBusy(true);
+    this.progress.onWin(this.level.id, this.pack.levels.length);
+    this.sfxOne("success", 0.5);
+    this.drawCelebration();
+    this.renderPlay();
+    const epoch = this.epoch;
+    this.scheduleOnce(() => {
+      if (epoch !== this.epoch || !this.session?.isWin() || this.screen !== "play") {
+        if (epoch === this.epoch) this.session?.setBusy(false);
+        return;
+      }
+      this.session.setBusy(false);
+      this.showModal(COPY.win, true);
+    }, 0.7);
+  }
+
+  private runHome(node: Node, sheep: Sheep, layout: PlayLayout, screenW: number, screenH: number): { done: Promise<void>; stop: () => void } {
     tween(node).stop();
     node.angle = 0;
     node.setScale(1, 1, 1);
+    node.setSiblingIndex(Math.max(0, (node.parent?.children.length ?? 1) - 1));
     const points = homeWaypoints({
       dir: sheep.dir,
       col: sheep.c,
@@ -673,7 +739,7 @@ export class GameRoot extends Component {
       (point) => new Vec3(point.x - screenW / 2 - boardCenter.x, screenH / 2 - point.y - boardCenter.y, 0),
     );
     const paint = (dir: Sheep["dir"]) => {
-      const frame = this.frames.get(`sheep_run_${dir}`);
+      const frame = this.frames.get(textureKey("run", dir));
       const sprite = node.getComponent(Sprite);
       if (frame && sprite) sprite.spriteFrame = frame;
     };
@@ -682,32 +748,48 @@ export class GameRoot extends Component {
     if (first && next) paint(segmentDir(first, next));
     const start = local[0];
     if (start) node.setPosition(start);
-    return new Promise((resolve) => {
-      if (local.length < 2) {
+    let settled = false;
+    let resolveDone = () => {};
+    const done = new Promise<void>((resolve) => {
+      resolveDone = () => {
+        if (settled) return;
+        settled = true;
         resolve();
-        return;
-      }
-      let chain = tween(node)
-        .to(0.08, { scale: new Vec3(1.18, 0.8, 1) })
-        .to(0.1, { scale: new Vec3(0.92, 1.14, 1) })
-        .to(0.08, { scale: new Vec3(1, 1, 1) });
-      for (let index = 0; index < local.length - 1; index += 1) {
-        const from = points[index]!;
-        const to = points[index + 1]!;
-        const dist = Math.hypot(to.x - from.x, to.y - from.y);
-        const dir = segmentDir(from, to);
-        const goal = local[index + 1]!;
-        chain = chain.call(() => paint(dir)).to(Math.max(0.17, dist / 240), { position: goal });
-      }
-      chain.call(() => resolve()).start();
+      };
     });
+    if (local.length < 2) {
+      resolveDone();
+      return { done, stop: () => resolveDone() };
+    }
+    let chain = tween(node)
+      .to(0.08, { scale: new Vec3(1.18, 0.8, 1) })
+      .to(0.1, { scale: new Vec3(0.92, 1.14, 1) })
+      .to(0.08, { scale: new Vec3(1, 1, 1) });
+    for (let index = 0; index < local.length - 1; index += 1) {
+      const from = points[index]!;
+      const to = points[index + 1]!;
+      const dist = Math.hypot(to.x - from.x, to.y - from.y);
+      const dir = segmentDir(from, to);
+      const goal = local[index + 1]!;
+      chain = chain.call(() => paint(dir)).to(Math.max(0.17, dist / 240), { position: goal });
+    }
+    chain.call(() => resolveDone()).start();
+    return {
+      done,
+      stop: () => {
+        tween(node).stop();
+        resolveDone();
+      },
+    };
   }
 
   private kickDust(node: Node, dir: Sheep["dir"]): void {
     const parent = node.parent;
-    if (!parent) return;
+    if (!parent || this.dustCount >= 24) return;
     const step = DELTA[dir];
-    for (let index = 0; index < 6; index += 1) {
+    for (let index = 0; index < 3; index += 1) {
+      if (this.dustCount >= 24) break;
+      this.dustCount += 1;
       const puff = uiNode("dust", parent, 18, 12);
       const side = index % 2 === 0 ? 8 : -8;
       place(
@@ -721,7 +803,10 @@ export class GameRoot extends Component {
       tween(opacity)
         .delay(index * 0.03)
         .to(0.28, { opacity: 0 })
-        .call(() => puff.destroy())
+        .call(() => {
+          this.dustCount = Math.max(0, this.dustCount - 1);
+          puff.destroy();
+        })
         .start();
       tween(puff)
         .to(0.32, {
@@ -745,19 +830,23 @@ export class GameRoot extends Component {
 
   private onRotate(): void {
     const session = this.session;
-    if (!session) return;
+    if (!session || session.busy) return;
     const result = session.rotate();
     if (!result.ok) return;
     this.sawRotate = true;
     this.turnedId = session.selectedId;
     this.sfxOne("whoosh", 0.34);
     this.persist();
+    if (this.runs.size > 0) {
+      if (session.selectedId) this.patchSheep(session.selectedId, result.dir);
+      return;
+    }
     this.renderPlay();
   }
 
   private onUndo(): void {
     const session = this.session;
-    if (!session || !session.undo()) return;
+    if (!session || session.busy || !session.undo()) return;
     this.sfxOne("tap", 0.4);
     this.persist();
     this.renderPlay();
@@ -765,6 +854,7 @@ export class GameRoot extends Component {
 
   private onReset(): void {
     if (!this.session || this.session.busy) return;
+    this.celebrated = false;
     this.session.reset();
     this.sawLeave = false;
     this.sawRotate = false;
@@ -780,16 +870,7 @@ export class GameRoot extends Component {
     data.sfxOn = !hearing;
     this.progress.save(data);
     this.applyAudio();
-    this.renderPlay();
-  }
-
-  private showWin(): void {
-    if (!this.level) return;
-    const total = this.pack.levels.length;
-    this.progress.onWin(this.level.id, total);
-    this.sfxOne("success", 0.5);
-    this.drawCelebration();
-    this.showModal(COPY.win, true);
+    if (this.runs.size === 0) this.renderPlay();
   }
 
   private showModal(message: string, win: boolean): void {
@@ -834,7 +915,7 @@ export class GameRoot extends Component {
     const visible = view.getVisibleSize();
     const scale = frame.height > 0 ? visible.height / frame.height : 1;
     this.bannerDesign = notice.kind === "empty" ? 0 : notice.heightPx * scale;
-    if (this.screen === "play" && this.session && !this.session.busy) this.renderPlay();
+    if (this.screen === "play" && this.session && this.runs.size === 0 && !this.session.busy) this.renderPlay();
   }
 
   private frameScale(): number {
@@ -850,6 +931,7 @@ export class GameRoot extends Component {
   }
 
   private leavePlay(): void {
+    this.stopRuns();
     this.ads?.destroyBanner();
     this.bannerDesign = 0;
   }

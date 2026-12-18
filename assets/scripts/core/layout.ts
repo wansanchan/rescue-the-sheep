@@ -222,6 +222,17 @@ export function segmentDir(from: Point, to: Point): Dir {
   return dy < 0 ? "U" : "D";
 }
 
+/**
+ * The sprite facing `dir` looks along the segment. Screen y grows downward,
+ * so U is decreasing y and D is increasing y. A zero-length segment is not a turn.
+ */
+export function facesTravel(dir: Dir, from: Point, to: Point): boolean {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return true;
+  return segmentDir(from, to) === dir;
+}
+
 function simplify(points: Point[]): Point[] {
   const out: Point[] = [];
   for (const point of points) {
