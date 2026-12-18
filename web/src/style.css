@@ -19,12 +19,18 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+html, body, button, img, canvas {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 body {
   min-height: 100dvh;
   background:
     radial-gradient(circle at 20% 10%, #fff 0 2px, transparent 3px) 0 0 / 80px 80px,
     linear-gradient(#c7ebff, #9fd0f2 40%, #8ed0a4);
   overflow: hidden;
+  overscroll-behavior: none;
   touch-action: manipulation;
 }
 button, input { font: inherit; color: inherit; }
@@ -37,7 +43,7 @@ button {
   padding: 0 12px;
   box-shadow: 0 4px 0 rgb(92 59 34 / 12%);
 }
-button:active { transform: translateY(1px); }
+button:active:not(.sheep) { transform: translateY(1px); }
 #app { min-height: 100dvh; display: flex; justify-content: center; }
 .stack button.blue { background: var(--blue); color: white; }
 
@@ -46,6 +52,7 @@ button:active { transform: translateY(1px); }
   margin: 0 auto;
   overflow: hidden;
   height: 100dvh;
+  touch-action: none;
   background:
     radial-gradient(circle at 18% 12%, #fff 0 26px, transparent 28px),
     radial-gradient(circle at 24% 15%, #fff 0 16px, transparent 18px),
@@ -104,7 +111,6 @@ button:active { transform: translateY(1px); }
 .fence-panel {
   position: absolute;
   object-fit: fill;
-  filter: drop-shadow(0 2px 0 rgb(120 70 20 / 18%));
 }
 .fence-panel.shut {
   transform-origin: 50% 100%;
@@ -160,10 +166,8 @@ button:active { transform: translateY(1px); }
   border-radius: 18px;
   background-color: #b7e48c;
   background-size: cover;
-  box-shadow: inset 0 -5px 0 rgb(70 130 40 / 16%);
 }
-.cell.alt { filter: brightness(0.96); }
-.cell.bloom { box-shadow: inset 0 -5px 0 rgb(70 130 40 / 16%), inset 0 0 0 2px rgb(255 255 255 / 28%); }
+.cell.alt { background-color: #aedf86; }
 .piece {
   position: absolute;
   border-radius: 16px;
@@ -173,54 +177,44 @@ button:active { transform: translateY(1px); }
   box-shadow: none;
   background: transparent;
 }
+.board-canvas, .actor-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  pointer-events: none;
+}
+.board-canvas { z-index: 0; }
+.actor-canvas { z-index: 3; }
+.actors {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.stage > .pen { z-index: 2; pointer-events: none; }
+.actors .sheep { pointer-events: auto; }
+.hud .toolbar, .hud .modal, .hud .chip { pointer-events: auto; }
+.hud .hint, .hud .finger { pointer-events: none; }
 .sheep {
   background: transparent;
   box-shadow: none;
   border-radius: 16px;
   position: absolute;
-  display: grid;
-  place-items: center;
+  left: 0;
+  top: 0;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
+  touch-action: manipulation;
 }
-.sheep img {
-  position: absolute;
-  width: 152%;
-  height: 152%;
-  left: 50%;
-  bottom: -39%;
-  object-fit: contain;
-  pointer-events: none;
-  display: block;
-  transform: translateX(-50%);
-  transform-origin: 50% 80%;
-  filter: drop-shadow(0 2px 0 rgb(60 90 30 / 28%));
-}
-.sheep.dir-L img { animation: graze-l 2.8s ease-in-out infinite; }
-.sheep.dir-R img { animation: graze-r 2.8s ease-in-out infinite; }
-.sheep.dir-U img, .sheep.dir-D img { animation: graze-d 2.8s ease-in-out infinite; }
 .sheep.selected { z-index: 2; }
-.sheep.selected img {
-  animation-duration: 1.45s;
-  filter: drop-shadow(0 0 4px #ffe27a) drop-shadow(0 2px 0 rgb(60 90 30 / 28%));
-}
-.sheep.leaving, .sheep.run-home { z-index: 5; pointer-events: none; }
-.sheep.run-home img { animation: trot-bob 0.22s ease-in-out infinite; }
-.sheep.shake img { animation: shake 0.28s linear; }
-.sheep.turned img { animation: twist 0.32s ease; }
-.obstacle {
-  position: absolute;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-  pointer-events: none;
-}
-.obstacle img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  filter: drop-shadow(0 4px 0 rgb(80 50 20 / 16%));
-}
 .grass {
   background:
     radial-gradient(circle at 12% 42%, #fff 0 3px, transparent 4px),
@@ -255,7 +249,6 @@ button:active { transform: translateY(1px); }
   pointer-events: none;
   z-index: 3;
   animation: bob 0.8s ease-in-out infinite;
-  filter: drop-shadow(0 4px 0 rgb(90 50 20 / 16%));
 }
 .title-screen, .select-screen, .advice {
   width: min(480px, 100%);
